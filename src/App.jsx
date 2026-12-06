@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import PageLayout from './components/sections/PageLayout'
+import { SeasonProvider } from './context/SeasonContext'
 import './i18n'
 
 const Analytics = lazy(() =>
@@ -38,9 +39,9 @@ function DeferredMonitoring() {
 
 export default function App() {
   return (
-    <>
+    <SeasonProvider>
       <PageLayout />
       <DeferredMonitoring />
-    </>
+    </SeasonProvider>
   )
 }

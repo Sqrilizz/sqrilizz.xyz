@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FaGithub, FaStar, FaDownload, FaCode, FaCube } from "react-icons/fa";
 import { SiModrinth } from "react-icons/si";
@@ -18,19 +18,25 @@ const langColors = {
   Shell: "#89e051",
 };
 
-function ProjectCard({ project }) {
+function ProjectCard({ project, decorative = false }) {
   return (
     <a
       href={project.url}
       target="_blank"
       rel="noopener noreferrer"
-      className="group flex-shrink-0 w-72 rounded-xl bg-zinc-900/40 border border-zinc-800/70 p-4 hover:border-zinc-700 hover:bg-zinc-900/60 transition-all duration-200"
+      aria-hidden={decorative || undefined}
+      tabIndex={decorative ? -1 : undefined}
+      className="group flex-shrink-0 w-72 rounded-xl bg-zinc-900/40 border border-zinc-800/70 p-4 hover:border-zinc-700 hover:bg-zinc-900/60 transition-all duration-200 focus-visible:border-zinc-500"
     >
       <div className="flex items-center gap-3 mb-2">
         <img
           src={project.logo}
-          alt={project.title}
-          className="w-8 h-8 rounded-lg flex-shrink-0"
+          alt=""
+          width="32"
+          height="32"
+          loading="lazy"
+          decoding="async"
+          className="w-8 h-8 rounded-lg flex-shrink-0 bg-zinc-800"
           onError={(e) => {
             e.target.src = "https://github.com/Sqrilizz.png";
           }}
@@ -98,8 +104,12 @@ function ProjectListItem({ project }) {
         <div className="flex items-center gap-3 min-w-0">
           <img
             src={project.logo}
-            alt={project.title}
-            className="w-8 h-8 rounded-lg flex-shrink-0"
+            alt=""
+            width="32"
+            height="32"
+            loading="lazy"
+            decoding="async"
+            className="w-8 h-8 rounded-lg flex-shrink-0 bg-zinc-800"
             onError={(e) => {
               e.target.src = "https://github.com/Sqrilizz.png";
             }}
@@ -173,10 +183,14 @@ function MarqueeRow({ items, direction }) {
   return (
     <div className="overflow-hidden mb-3 [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)] w-full">
       <div
-        className={`flex gap-3 w-max animate-${animDir} hover:[animation-play-state:paused]`}
+        className={`flex w-max gap-3 animate-${animDir} hover:[animation-play-state:paused] focus-within:[animation-play-state:paused]`}
       >
-        {doubled.map((project, i) => (
-          <ProjectCard key={project.title + i} project={project} />
+        {doubled.map((project, index) => (
+          <ProjectCard
+            key={project.title + index}
+            project={project}
+            decorative={index >= items.length}
+          />
         ))}
       </div>
     </div>
@@ -187,20 +201,34 @@ export default function ProjectsSection() {
   const { t } = useTranslation();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [viewMode, setViewMode] = useState(() => {
     try {
-      return localStorage.getItem("projects_view_mode") || "carousel";
-    } catch {
-      return "carousel";
-    }
+      const stored = localStorage.getItem("projects_view_mode");
+      if (stored === "carousel" || stored === "list") return stored;
+    } catch {}
+    return window.matchMedia("(min-width: 768px)").matches
+      ? "carousel"
+      : "list";
   });
 
-  useEffect(() => {
-    fetchAllProjects().then((data) => {
+  const loadProjects = useCallback(async () => {
+    setLoading(true);
+    setLoadError(false);
+
+    try {
+      const data = await fetchAllProjects();
       setProjects(data);
+    } catch {
+      setLoadError(true);
+    } finally {
       setLoading(false);
-    });
+    }
   }, []);
+
+  useEffect(() => {
+    loadProjects();
+  }, [loadProjects]);
 
   const handleToggleView = () => {
     const next = viewMode === "carousel" ? "list" : "carousel";
@@ -250,7 +278,7 @@ export default function ProjectsSection() {
             <button
               type="button"
               onClick={handleToggleView}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-900/60 border border-zinc-800/80 hover:border-zinc-700 hover:bg-zinc-800/60 text-xs font-mono text-zinc-300 hover:text-white transition-all cursor-pointer shadow-sm select-none"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-zinc-800/80 bg-zinc-900/60 px-3 py-2 font-mono text-xs text-zinc-400 transition-colors hover:border-zinc-700 hover:bg-zinc-800/60 hover:text-white cursor-pointer select-none"
             >
               {viewMode === "carousel" ? (
                 <>
@@ -268,7 +296,34 @@ export default function ProjectsSection() {
         </div>
 
         {loading ? (
-          <p className="text-zinc-600 text-sm">{t("loading")}</p>
+          <div aria-busy="true" aria-label={t("loading")} className="space-y-3">
+            <span className="sr-only">{t("loading")}</span>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              {Array.from({ length: 4 }, (_, index) => (
+                <div
+                  key={index}
+                  className="h-20 animate-pulse rounded-xl border border-zinc-900 bg-zinc-900/40"
+                />
+              ))}
+            </div>
+            <div className="h-40 animate-pulse rounded-xl border border-zinc-900 bg-zinc-900/30" />
+          </div>
+        ) : loadError ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5"
+          >
+            <p className="text-sm text-zinc-400">{t("projectsUnavailable")}</p>
+            <button
+              type="button"
+              onClick={loadProjects}
+              className="mt-4 inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200 transition-colors hover:bg-zinc-800"
+            >
+              {t("projectsRetry")}
+            </button>
+          </div>
+        ) : projects.length === 0 ? (
+          <p className="text-sm text-zinc-500">{t("noProjectsMatch")}</p>
         ) : (
           <>
             <motion.div
@@ -288,7 +343,7 @@ export default function ProjectsSection() {
                     <p className="text-white text-lg font-semibold leading-tight">
                       {formatNumber(s.value)}
                     </p>
-                    <p className="text-zinc-600 text-[11px]">{s.label}</p>
+                    <p className="text-zinc-500 text-[11px]">{s.label}</p>
                   </div>
                 </div>
               ))}

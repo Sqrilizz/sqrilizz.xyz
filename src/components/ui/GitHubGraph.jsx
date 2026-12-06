@@ -1,54 +1,11 @@
 import { useState, useEffect, useRef } from "react";
+import { useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 
 const USERNAME = "Sqrilizz";
 const ROWS = 7;
-const CACHE_COMMITS_KEY = "github_recent_commits_v6";
+const CACHE_COMMITS_KEY = "github_recent_commits_v7";
 const CACHE_TTL_MS = 60 * 60 * 1000;
-
-const REAL_FALLBACK_COMMITS = [
-  {
-    repo: "ffind",
-    message: "chore: AUR PKGBUILDs for ffind-rs and ffind-rs-bin",
-    date: "2026-11-15T21:46:08Z",
-    url: "https://github.com/Sqrilizz/ffind",
-  },
-  {
-    repo: "ffind",
-    message: "fix: exclude unpacked dirs from release artifact upload",
-    date: "2026-11-15T21:41:28Z",
-    url: "https://github.com/Sqrilizz/ffind",
-  },
-  {
-    repo: "lorgarctl",
-    message: "chore(deps): bump cc (#10)",
-    date: "2026-11-12T14:19:51Z",
-    url: "https://github.com/Sqrilizz/lorgarctl",
-  },
-  {
-    repo: "Client",
-    message: "end the click on a bed (#905)",
-    date: "2026-11-11T13:36:11Z",
-    url: "https://github.com/Sqrilizz/Client",
-  },
-  {
-    repo: "pomme-website",
-    message: "Fix 404 runner canvas: add asset cache busting",
-    date: "2026-11-10T18:52:47Z",
-    url: "https://github.com/Sqrilizz/pomme-website",
-  },
-  {
-    repo: "kindle-linux-chroot",
-    message: "Update README.md",
-    date: "2026-11-09T19:33:35Z",
-    url: "https://github.com/Sqrilizz/kindle-linux-chroot",
-  },
-  {
-    repo: "SqrilizzLauncher",
-    message: "chore: release v1.0.7 (stability and bugfix release)",
-    date: "2026-10-27T18:29:08Z",
-    url: "https://github.com/Sqrilizz/SqrilizzLauncher",
-  },
-];
 
 function getCachedCommits() {
   try {
@@ -71,25 +28,31 @@ function setCachedCommits(data) {
   } catch {}
 }
 
-function timeAgo(dateStr) {
+function timeAgo(dateStr, locale) {
   const diff = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
-  const days = Math.floor(hrs / 24);
-  return `${days}d`;
+  const minutes = Math.floor(diff / 60000);
+  const formatter = new Intl.RelativeTimeFormat(locale, {
+    numeric: "auto",
+    style: "narrow",
+  });
+
+  if (minutes < 1) return formatter.format(0, "second");
+  if (minutes < 60) return formatter.format(-minutes, "minute");
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return formatter.format(-hours, "hour");
+  return formatter.format(-Math.floor(hours / 24), "day");
 }
 
 export default function GitHubGraph() {
+  const { t, i18n } = useTranslation();
+  const reduceMotion = useReducedMotion();
   const [weeks, setWeeks] = useState([]);
   const [snake, setSnake] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [totalCommits, setTotalCommits] = useState(0);
-  const [weekCommits, setWeekCommits] = useState(0);
+  const [totalContributions, setTotalContributions] = useState(0);
+  const [weekContributions, setWeekContributions] = useState(0);
   const [topRepo, setTopRepo] = useState(null);
-  const [commits, setCommits] = useState(REAL_FALLBACK_COMMITS);
+  const [commits, setCommits] = useState([]);
   const [tooltip, setTooltip] = useState(null);
   const snakeIntervalRef = useRef(null);
   const snakeTimeoutRef = useRef(null);
@@ -120,14 +83,14 @@ export default function GitHubGraph() {
           grid.push(weekArr);
         }
 
-        setTotalCommits(total);
-        setWeekCommits(thisWeek);
+        setTotalContributions(total);
+        setWeekContributions(thisWeek);
 
         const last20 = grid.slice(-20);
         setWeeks(last20);
         setLoading(false);
 
-        startSnake(last20);
+        if (!reduceMotion) startSnake(last20);
       })
       .catch(() => setLoading(false));
 
@@ -162,15 +125,32 @@ export default function GitHubGraph() {
 
           Promise.all(
             pushRepos.map((repoFullName) =>
-              fetch(`https://api.github.com/repos/${repoFullName}/commits?per_page=3`)
-                .then((r) => r.json())
+              fetch(
+                `https://api.github.com/repos/${repoFullName}/commits?author=${encodeURIComponent(USERNAME)}&per_page=3`,
+              )
+                .then((r) => {
+                  if (!r.ok) throw new Error("Commits API error");
+                  return r.json();
+                })
                 .then((list) =>
-                  (Array.isArray(list) ? list : []).map((c) => ({
-                    repo: repoFullName.split("/")[1] || repoFullName,
-                    message: (c.commit?.message || "").split("\n")[0] || "update",
-                    date: c.commit?.author?.date || c.commit?.committer?.date,
-                    url: c.html_url || `https://github.com/${repoFullName}/commit/${c.sha}`,
-                  })),
+                  (Array.isArray(list) ? list : [])
+                    .filter(
+                      (commit) =>
+                        commit.author?.login?.toLowerCase() ===
+                        USERNAME.toLowerCase(),
+                    )
+                    .map((commit) => ({
+                      repo: repoFullName.split("/")[1] || repoFullName,
+                      message:
+                        (commit.commit?.message || "").split("\n")[0] ||
+                        "update",
+                      date:
+                        commit.commit?.author?.date ||
+                        commit.commit?.committer?.date,
+                      url:
+                        commit.html_url ||
+                        `https://github.com/${repoFullName}/commit/${commit.sha}`,
+                    })),
                 )
                 .catch(() => []),
             ),
@@ -286,7 +266,7 @@ export default function GitHubGraph() {
   const formatDate = (dateStr) => {
     if (!dateStr) return "";
     const d = new Date(dateStr + "T00:00:00");
-    return d.toLocaleDateString("en-US", {
+    return d.toLocaleDateString(i18n.language, {
       weekday: "short",
       month: "short",
       day: "numeric",
@@ -302,20 +282,30 @@ export default function GitHubGraph() {
     return snake.findIndex((s) => s.x === col && s.y === row);
   };
 
-  if (loading && weeks.length === 0) return null;
+  if (loading && weeks.length === 0) {
+    return (
+      <div
+        aria-busy="true"
+        aria-label={t("loading")}
+        className="mt-2 h-28 w-full animate-pulse rounded-xl border border-zinc-900 bg-zinc-900/30"
+      />
+    );
+  }
 
   return (
     <div className="mt-2 w-full">
       <div className="flex items-center gap-4 mb-2 text-[11px] flex-wrap">
         <span className="text-zinc-500">
           <span className="text-white font-medium">
-            {totalCommits.toLocaleString()}
+            {totalContributions.toLocaleString()}
           </span>{" "}
-          commits
+          {t("contribution", { count: totalContributions })}
         </span>
         <span className="text-zinc-500">
-          <span className="text-emerald-400 font-medium">{weekCommits}</span>{" "}
-          this week
+          <span className="text-emerald-400 font-medium">
+            {weekContributions}
+          </span>{" "}
+          {t("contribution", { count: weekContributions })} {t("thisWeek")}
         </span>
         {topRepo && (
           <a
@@ -324,7 +314,7 @@ export default function GitHubGraph() {
             rel="noopener noreferrer"
             className="text-zinc-500 hover:text-zinc-300 transition-colors"
           >
-            top:{" "}
+            {t("topRepo")}:{" "}
             <span className="text-emerald-400 font-medium">{topRepo.name}</span>{" "}
             ★{topRepo.stargazers_count}
           </a>
@@ -390,7 +380,7 @@ export default function GitHubGraph() {
                 · {c.repo}
               </a>
               <span className="text-zinc-600 ml-auto flex-shrink-0">
-                {timeAgo(c.date)}
+                {timeAgo(c.date, i18n.language)}
               </span>
             </div>
           ))}
@@ -408,7 +398,7 @@ export default function GitHubGraph() {
           <span className="text-white font-medium">{tooltip.count}</span>
           <span className="text-zinc-400">
             {" "}
-            {tooltip.count === 1 ? "contribution" : "contributions"} on{" "}
+            {t("contribution", { count: tooltip.count })} ·{" "}
           </span>
           <span className="text-zinc-300">{formatDate(tooltip.date)}</span>
         </div>

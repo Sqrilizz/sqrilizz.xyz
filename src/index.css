@@ -15,6 +15,10 @@ html, body, #root {
   scroll-behavior: smooth;
 }
 
+html {
+  color-scheme: dark;
+}
+
 section[id] {
   scroll-margin-top: 4rem;
 }
@@ -25,6 +29,13 @@ body {
   color: #e4e4e7;
   scrollbar-width: thin;
   scrollbar-color: rgba(113, 113, 122, 0.3) transparent;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a,
+button {
+  -webkit-tap-highlight-color: transparent;
 }
 
 h2, h3, nav {
@@ -67,6 +78,14 @@ h2, h3, nav {
   outline-offset: 3px;
 }
 
+.season ::selection {
+  background: rgba(251, 191, 36, 0.24);
+}
+
+.season :focus-visible {
+  outline-color: #fbbf24;
+}
+
 .line-clamp-2 {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -103,6 +122,15 @@ body::-webkit-scrollbar-thumb:hover {
 @keyframes marquee-right {
   0% { transform: translateX(-50%); }
   100% { transform: translateX(0); }
+}
+
+@keyframes season-twinkle {
+  0%, 100% { opacity: 0.4; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.season-bulb {
+  animation: season-twinkle 2.8s ease-in-out infinite;
 }
 
 .animate-marquee-left {

@@ -173,7 +173,7 @@ export default function SetupSection() {
                     <Tag
                       key={item.name}
                       {...linkProps}
-                      className={`group flex items-center justify-between px-3 py-2 rounded-lg bg-zinc-900/40 border border-zinc-800/50 ${
+                      className={`group flex min-h-11 items-center justify-between rounded-lg border border-zinc-800/50 bg-zinc-900/40 px-3 py-2.5 ${
                         item.href
                           ? "hover:border-zinc-700 hover:bg-zinc-900/70 transition-all cursor-pointer"
                           : "hover:border-zinc-800/80 transition-colors"
@@ -189,7 +189,7 @@ export default function SetupSection() {
                         </span>
                       </div>
                       {item.tag && (
-                        <span className="text-[10px] font-mono text-zinc-600 group-hover:text-zinc-400 flex-shrink-0 ml-2 transition-colors">
+                        <span className="ml-2 flex-shrink-0 font-mono text-[10px] text-zinc-500 transition-colors group-hover:text-zinc-300">
                           {item.tag}
                         </span>
                       )}

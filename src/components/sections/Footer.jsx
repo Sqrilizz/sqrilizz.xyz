@@ -1,22 +1,50 @@
-import { useTranslation } from 'react-i18next'
+import { Snowflake } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import {
+  daysUntilNewYear,
+  useSeason,
+} from "../../context/SeasonContext";
 
 export default function Footer() {
-  const { i18n } = useTranslation()
-  const isRu = i18n.language === 'ru'
+  const { t } = useTranslation();
+  const { isSeason, toggleSeason } = useSeason();
+  const isJanuary = new Date().getMonth() === 0;
+  const days = daysUntilNewYear();
 
   return (
     <footer className="border-t border-zinc-900 py-8 px-6">
-      <div className="max-w-3xl mx-auto flex items-center justify-between">
-        <span className="text-sm text-zinc-700">
+      <div className="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <span className="text-sm text-zinc-500">
           sqrilizz · {new Date().getFullYear()}
         </span>
-        <button
-          onClick={() => i18n.changeLanguage(isRu ? 'en' : 'ru')}
-          className="text-xs text-zinc-600 hover:text-zinc-300 transition-colors font-mono px-2 py-1 rounded-md hover:bg-zinc-900"
-        >
-          {isRu ? 'EN' : 'RU'}
-        </button>
+
+        <div className="flex items-center gap-3">
+          {isSeason && (
+            <span className="text-[11px] font-mono text-amber-300/55">
+              {isJanuary
+                ? t("happyNewYear")
+                : t("newYearIn", { days })}
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleSeason}
+            aria-pressed={isSeason}
+            aria-label={
+              isSeason ? t("seasonToggleOff") : t("seasonToggleOn")
+            }
+            title={isSeason ? t("seasonToggleOff") : t("seasonToggleOn")}
+            className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border transition-all duration-200 cursor-pointer ${
+              isSeason
+                ? "border-amber-300/30 bg-amber-300/10 text-amber-300 hover:bg-amber-300/20"
+                : "border-zinc-800 text-zinc-600 hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-300"
+            }`}
+          >
+            <Snowflake size={12} />
+          </button>
+        </div>
       </div>
     </footer>
-  )
+  );
 }

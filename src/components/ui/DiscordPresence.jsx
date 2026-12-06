@@ -1,168 +1,291 @@
-import { motion } from 'framer-motion'
-import { FaDiscord } from 'react-icons/fa'
-import { useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { DISCORD_CONFIG, getMainActivity, getActivityImageUrl } from '../../config/discord'
+import { motion } from "framer-motion";
+import { FaDiscord } from "react-icons/fa";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  DISCORD_CONFIG,
+  getMainActivity,
+  getActivityImageUrl,
+} from "../../config/discord";
 
 function useElapsed(timestamp) {
-  const [elapsed, setElapsed] = useState('')
+  const [elapsed, setElapsed] = useState("");
+
   useEffect(() => {
-    if (!timestamp) { setElapsed(''); return }
-    const update = () => {
-      const diff = Date.now() - timestamp
-      const s = Math.floor(diff / 1000) % 60
-      const m = Math.floor(diff / 60000) % 60
-      const h = Math.floor(diff / 3600000)
-      setElapsed(h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`)
+    if (!timestamp || !Number.isFinite(timestamp)) {
+      setElapsed("");
+      return;
     }
-    update()
-    const id = setInterval(update, 1000)
-    return () => clearInterval(id)
-  }, [timestamp])
-  return elapsed
+
+    const update = () => {
+      const diff = Date.now() - timestamp;
+      const seconds = Math.floor(diff / 1000) % 60;
+      const minutes = Math.floor(diff / 60000) % 60;
+      const hours = Math.floor(diff / 3600000);
+      setElapsed(
+        hours > 0
+          ? `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+          : `${minutes}:${String(seconds).padStart(2, "0")}`,
+      );
+    };
+
+    update();
+    const interval = window.setInterval(update, 1000);
+    return () => window.clearInterval(interval);
+  }, [timestamp]);
+
+  return elapsed;
 }
 
 export default function DiscordPresence() {
-  const { t } = useTranslation()
-  const [status, setStatus] = useState('offline')
-  const [activity, setActivity] = useState(null)
-  const [activityImage, setActivityImage] = useState(null)
-  const [spotify, setSpotify] = useState(null)
-  const activityElapsed = useElapsed(activity?.timestamps?.start)
-  const spotifyElapsed = useElapsed(spotify?.timestamps?.start)
+  const { t } = useTranslation();
+  const [status, setStatus] = useState("offline");
+  const [activity, setActivity] = useState(null);
+  const [activityImage, setActivityImage] = useState(null);
+  const [spotify, setSpotify] = useState(null);
+  const activityElapsed = useElapsed(activity?.timestamps?.start);
+  const spotifyElapsed = useElapsed(spotify?.timestamps?.start);
   const statusColors = {
-    online: 'bg-emerald-400',
-    idle: 'bg-amber-400',
-    dnd: 'bg-red-400',
-    offline: 'bg-zinc-700',
-  }
+    online: "bg-emerald-400",
+    idle: "bg-amber-400",
+    dnd: "bg-red-400",
+    offline: "bg-zinc-600",
+  };
+  const statusLabels = {
+    online: "statusOnline",
+    idle: "statusIdle",
+    dnd: "statusDnd",
+    offline: "statusOffline",
+  };
 
   useEffect(() => {
-    let ws = null
-    let heartbeatInterval = null
+    let socket = null;
+    let heartbeatInterval = null;
+    let reconnectTimeout = null;
+    let disposed = false;
+
+    const clearHeartbeat = () => {
+      if (heartbeatInterval) window.clearInterval(heartbeatInterval);
+      heartbeatInterval = null;
+    };
+
+    const scheduleReconnect = () => {
+      if (disposed || reconnectTimeout) return;
+      reconnectTimeout = window.setTimeout(() => {
+        reconnectTimeout = null;
+        connect();
+      }, 5000);
+    };
 
     const connect = () => {
-      ws = new WebSocket(DISCORD_CONFIG.LANYARD_WS)
+      if (disposed) return;
 
-      ws.onopen = () => {
-        ws.send(JSON.stringify({
-          op: 2,
-          d: { subscribe_to_id: DISCORD_CONFIG.USER_ID }
-        }))
+      try {
+        socket = new WebSocket(DISCORD_CONFIG.LANYARD_WS);
+      } catch {
+        scheduleReconnect();
+        return;
       }
 
-      ws.onmessage = (event) => {
-        const data = JSON.parse(event.data)
+      socket.onopen = () => {
+        if (disposed || socket.readyState !== WebSocket.OPEN) return;
+        socket.send(
+          JSON.stringify({
+            op: 2,
+            d: { subscribe_to_id: DISCORD_CONFIG.USER_ID },
+          }),
+        );
+      };
+
+      socket.onmessage = (event) => {
+        if (disposed) return;
+
+        let data;
+        try {
+          data = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+
         switch (data.op) {
           case 1:
-            heartbeatInterval = setInterval(() => {
-              if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ op: 3 }))
-            }, data.d.heartbeat_interval)
-            break
+            clearHeartbeat();
+            heartbeatInterval = window.setInterval(() => {
+              if (socket?.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({ op: 3 }));
+              }
+            }, Math.max(data.d?.heartbeat_interval || 1000, 1000));
+            break;
           case 0:
-            if (data.t === 'INIT_STATE' || data.t === 'PRESENCE_UPDATE') {
-              const p = data.d
-              setStatus(p.discord_status)
+            if (data.t === "INIT_STATE" || data.t === "PRESENCE_UPDATE") {
+              const presence = data.d;
+              setStatus(presence.discord_status);
 
-              const mainActivity = getMainActivity(p.activities)
-              setActivity(mainActivity)
+              const mainActivity = getMainActivity(presence.activities);
+              setActivity(mainActivity);
 
               if (mainActivity) {
-                let imgUrl = getActivityImageUrl(mainActivity, 'large', 128)
-                if (imgUrl?.includes('pd.premid.app')) {
-                  imgUrl = `https://wsrv.nl/?url=${encodeURIComponent(imgUrl)}&w=128&h=128&fit=cover`
+                let imageUrl = getActivityImageUrl(
+                  mainActivity,
+                  "large",
+                  128,
+                );
+                if (imageUrl?.includes("pd.premid.app")) {
+                  imageUrl = `https://wsrv.nl/?url=${encodeURIComponent(imageUrl)}&w=128&h=128&fit=cover`;
                 }
-                setActivityImage(imgUrl)
+                setActivityImage(imageUrl);
               } else {
-                setActivityImage(null)
+                setActivityImage(null);
               }
 
-              setSpotify(p.listening_to_spotify ? p.spotify : null)
-              window.dispatchEvent(new CustomEvent('discord-update', { detail: p }))
+              setSpotify(
+                presence.listening_to_spotify ? presence.spotify : null,
+              );
+              window.dispatchEvent(
+                new CustomEvent("discord-update", { detail: presence }),
+              );
             }
-            break
+            break;
+          default:
+            break;
         }
-      }
+      };
 
-      ws.onclose = () => {
-        if (heartbeatInterval) clearInterval(heartbeatInterval)
-        setTimeout(connect, 5000)
-      }
+      socket.onclose = () => {
+        clearHeartbeat();
+        scheduleReconnect();
+      };
+    };
 
-      ws.onerror = () => {}
-    }
+    connect();
 
-    connect()
     return () => {
-      if (heartbeatInterval) clearInterval(heartbeatInterval)
-      if (ws) ws.close()
-    }
-  }, [])
+      disposed = true;
+      if (reconnectTimeout) window.clearTimeout(reconnectTimeout);
+      clearHeartbeat();
+      socket?.close();
+    };
+  }, []);
+
+  const statusLabel = t(statusLabels[status] || statusLabels.offline);
+  const statusDot = (
+    <span
+      role="img"
+      aria-label={statusLabel}
+      title={statusLabel}
+      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+        statusColors[status] || statusColors.offline
+      }`}
+    />
+  );
 
   if (!spotify && !activity) {
     return (
-      <div className="rounded-xl bg-zinc-900/40 border border-zinc-800/70 p-3.5">
+      <div className="rounded-xl border border-zinc-800/70 bg-zinc-900/40 p-3.5">
         <div className="flex items-center gap-3">
-          <FaDiscord className="text-zinc-600" size={18} />
-          <span className="flex-1 text-sm text-zinc-600">{t('nothingPlaying')}</span>
-          <span className={`h-1.5 w-1.5 rounded-full ${statusColors[status] || statusColors.offline}`} />
+          <FaDiscord className="text-zinc-500" size={18} aria-hidden="true" />
+          <span className="flex-1 text-sm text-zinc-500">
+            {t("nothingPlaying")}
+          </span>
+          {statusDot}
         </div>
       </div>
-    )
+    );
   }
 
   if (spotify) {
     return (
       <motion.div
-        className="rounded-xl bg-zinc-900/40 border border-zinc-800/70 p-3.5"
+        className="rounded-xl border border-zinc-800/70 bg-zinc-900/40 p-3.5"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-          <svg className="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/>
-          </svg>
-          <span className="text-green-400 text-xs">{t('listeningSpotify')}</span>
+            <svg
+              className="h-4 w-4 text-green-500"
+              fill="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" />
+            </svg>
+            <span className="text-xs text-green-400">
+              {t("listeningSpotify")}
+            </span>
           </div>
-          <span className={`h-1.5 w-1.5 rounded-full ${statusColors[status] || statusColors.offline}`} />
+          {statusDot}
         </div>
         <div className="flex items-center gap-3">
           {spotify.album_art_url && (
-            <img src={spotify.album_art_url} alt={spotify.album} className="w-12 h-12 rounded-lg" />
+            <img
+              src={spotify.album_art_url}
+              alt={spotify.album}
+              width="48"
+              height="48"
+              loading="lazy"
+              className="h-12 w-12 rounded-lg bg-zinc-800 object-cover"
+            />
           )}
           <div className="min-w-0">
-            <p className="text-white text-sm font-medium truncate">{spotify.song}</p>
-            <p className="text-zinc-500 text-xs truncate">{spotify.artist}</p>
-            {spotifyElapsed && <p className="text-zinc-700 text-[10px] font-mono mt-0.5">{spotifyElapsed} elapsed</p>}
+            <p className="truncate text-sm font-medium text-white">
+              {spotify.song}
+            </p>
+            <p className="truncate text-xs text-zinc-500">
+              {spotify.artist}
+            </p>
+            {spotifyElapsed && (
+              <p className="mt-0.5 font-mono text-[10px] text-zinc-600">
+                {spotifyElapsed} {t("elapsed")}
+              </p>
+            )}
           </div>
         </div>
       </motion.div>
-    )
+    );
   }
 
   return (
     <motion.div
-      className="relative rounded-xl bg-zinc-900/40 border border-zinc-800/70 p-3.5"
+      className="relative rounded-xl border border-zinc-800/70 bg-zinc-900/40 p-3.5"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
     >
-      <span className={`absolute right-3.5 top-3.5 h-1.5 w-1.5 rounded-full ${statusColors[status] || statusColors.offline}`} />
+      <span className="absolute right-3.5 top-3.5">{statusDot}</span>
       <div className="flex items-center gap-3">
         {activityImage ? (
-          <img src={activityImage} alt={activity.name} className="w-12 h-12 rounded-lg object-cover" />
+          <img
+            src={activityImage}
+            alt={activity.name}
+            width="48"
+            height="48"
+            loading="lazy"
+            className="h-12 w-12 rounded-lg bg-zinc-800 object-cover"
+          />
         ) : (
-          <div className="w-12 h-12 rounded-lg bg-zinc-800 flex items-center justify-center">
-            <FaDiscord className="text-zinc-600" size={20} />
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-zinc-800">
+            <FaDiscord className="text-zinc-500" size={20} aria-hidden="true" />
           </div>
         )}
         <div className="min-w-0">
-          <p className="text-white text-sm font-medium truncate">{activity.name}</p>
-          {activity.details && <p className="text-zinc-500 text-xs truncate">{activity.details}</p>}
-          {activity.state && <p className="text-zinc-600 text-xs truncate">{activity.state}</p>}
-          {activityElapsed && <p className="text-zinc-700 text-[10px] font-mono mt-0.5">{activityElapsed} elapsed</p>}
+          <p className="truncate text-sm font-medium text-white">
+            {activity.name}
+          </p>
+          {activity.details && (
+            <p className="truncate text-xs text-zinc-500">
+              {activity.details}
+            </p>
+          )}
+          {activity.state && (
+            <p className="truncate text-xs text-zinc-500">{activity.state}</p>
+          )}
+          {activityElapsed && (
+            <p className="mt-0.5 font-mono text-[10px] text-zinc-600">
+              {activityElapsed} {t("elapsed")}
+            </p>
+          )}
         </div>
       </div>
     </motion.div>
-  )
+  );
 }

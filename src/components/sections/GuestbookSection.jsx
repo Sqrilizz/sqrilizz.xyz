@@ -1,785 +1,540 @@
-import { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
+import { FaPlus } from "react-icons/fa";
 import {
-  FaPlus,
-  FaTimes,
-  FaPencilAlt,
-  FaTrash,
-  FaHeart,
-  FaRegHeart,
-} from "react-icons/fa";
+  Loader2,
+  Maximize2,
+  Minimize2,
+  StickyNote as StickyNoteIcon,
+} from "lucide-react";
+import { useSeason } from "../../context/SeasonContext";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import * as guestbookApi from "../guestbook/api";
+import ConfirmDialog from "../guestbook/ConfirmDialog";
+import ConfettiBurst from "../guestbook/ConfettiBurst";
+import NoteComposer from "../guestbook/NoteComposer";
+import StickyNote from "../guestbook/StickyNote";
+import ToastStack from "../guestbook/ToastStack";
+import {
+  forgetStoredNote,
+  getStoredLiked,
+  getStoredName,
+  getStoredPositions,
+  getStoredSecrets,
+  getTheme,
+  normalizeNote,
+  pickFreePosition,
+  saveStoredLiked,
+  saveStoredName,
+  saveStoredPosition,
+  saveStoredSecrets,
+} from "../guestbook/utils";
 
-const STORAGE_USER_KEY = "stickynotes_user";
-const STORAGE_MY_SECRETS_KEY = "stickynotes_my_secrets";
-const STORAGE_LIKED_KEY = "stickynotes_liked";
-const STORAGE_POSITIONS_KEY = "stickynotes_positions";
+const BOARD_CLASS =
+  "relative w-full overflow-hidden rounded-2xl border bg-zinc-950/70 shadow-2xl [background-image:radial-gradient(#27272a_1.2px,transparent_1.2px)] [background-size:22px_22px]";
 
-const NOTE_THEMES = {
-  yellow: {
-    bg: "bg-[#fef9c3]",
-    border: "border-[#fde047]/60",
-    text: "text-[#422006]",
-    meta: "text-[#713f12]",
-    tape: "bg-white/45",
-  },
-  mint: {
-    bg: "bg-[#dcfce7]",
-    border: "border-[#86efac]/60",
-    text: "text-[#052e16]",
-    meta: "text-[#14532d]",
-    tape: "bg-white/45",
-  },
-  sky: {
-    bg: "bg-[#e0f2fe]",
-    border: "border-[#7dd3fc]/60",
-    text: "text-[#082f49]",
-    meta: "text-[#0c4a6e]",
-    tape: "bg-white/45",
-  },
-  rose: {
-    bg: "bg-[#ffe4e6]",
-    border: "border-[#fecdd3]/60",
-    text: "text-[#4c0519]",
-    meta: "text-[#881337]",
-    tape: "bg-white/45",
-  },
-  lavender: {
-    bg: "bg-[#f3e8ff]",
-    border: "border-[#d8b4fe]/60",
-    text: "text-[#3b0764]",
-    meta: "text-[#581c87]",
-    tape: "bg-white/45",
-  },
-};
-
-const COLOR_OPTIONS = [
-  { key: "yellow", name: "Yellow", dot: "bg-[#fde047]" },
-  { key: "mint", name: "Mint", dot: "bg-[#86efac]" },
-  { key: "sky", name: "Sky", dot: "bg-[#7dd3fc]" },
-  { key: "rose", name: "Rose", dot: "bg-[#fecdd3]" },
-  { key: "lavender", name: "Lavender", dot: "bg-[#d8b4fe]" },
-];
-
-function formatRelativeTime(dateString) {
-  const diffMs = Date.now() - new Date(dateString).getTime();
-  const minutes = Math.floor(diffMs / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  return new Date(dateString).toLocaleDateString();
-}
-
-function getStoredName() {
-  try {
-    return localStorage.getItem(STORAGE_USER_KEY) || "";
-  } catch {
-    return "";
+function mapApiError(message, t) {
+  switch (message) {
+    case "Content not allowed":
+      return t("guestbookContentBlocked");
+    case "Please wait before posting again":
+      return t("guestbookCooldown");
+    case "Invalid text length":
+      return t("guestbookTooLong");
+    case "Unauthorized":
+      return t("guestbookUnauthorized");
+    case "Note not found":
+      return t("guestbookSaveError");
+    default:
+      return t("guestbookSaveError");
   }
-}
-
-function getStoredSecrets() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_MY_SECRETS_KEY)) || {};
-  } catch {
-    return {};
-  }
-}
-
-function getStoredLiked() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_LIKED_KEY)) || [];
-  } catch {
-    return [];
-  }
-}
-
-function getStoredPositions() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_POSITIONS_KEY)) || {};
-  } catch {
-    return {};
-  }
-}
-
-function getDeterministicPosition(index, id) {
-  const seed = Math.abs(Number(id) || index || 1);
-  const cols = 3;
-  const col = index % cols;
-  const row = Math.floor(index / cols);
-  const jitterX = (seed % 9) - 4;
-  const jitterY = ((seed >> 2) % 7) - 3;
-  const x = Math.max(4, Math.min(68, 6 + col * 25 + jitterX));
-  const y = Math.max(6, Math.min(68, 8 + (row % 4) * 20 + jitterY));
-  const rotation = (seed % 11) - 5;
-  return { x, y, rotation };
-}
-
-function StickyNote({
-  note,
-  theme,
-  isMine,
-  isLiked,
-  boardRef,
-  onToggleLike,
-  onOpenEdit,
-  onDelete,
-  onMove,
-}) {
-  const noteRef = useRef(null);
-  const [dragKey, setDragKey] = useState(0);
-
-  const handleDragEnd = () => {
-    if (!noteRef.current || !boardRef.current) return;
-    const boardRect = boardRef.current.getBoundingClientRect();
-    const noteRect = noteRef.current.getBoundingClientRect();
-
-    if (!boardRect.width || !boardRect.height) return;
-
-    const newLeftPx = noteRect.left - boardRect.left;
-    const newTopPx = noteRect.top - boardRect.top;
-
-    const newX = Math.round(
-      Math.max(2, Math.min(68, (newLeftPx / boardRect.width) * 100)),
-    );
-    const newY = Math.round(
-      Math.max(2, Math.min(72, (newTopPx / boardRect.height) * 100)),
-    );
-
-    setDragKey((k) => k + 1);
-    onMove(note.id, newX, newY);
-  };
-
-  return (
-    <motion.div
-      key={`${note.id}-${dragKey}`}
-      ref={noteRef}
-      drag={isMine}
-      dragConstraints={boardRef}
-      dragElastic={0}
-      dragMomentum={false}
-      onDragEnd={isMine ? handleDragEnd : undefined}
-      initial={{ scale: 0.8, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      whileHover={isMine ? { scale: 1.03, zIndex: 40 } : { zIndex: 30 }}
-      whileDrag={{ scale: 1.05, rotate: 0, zIndex: 50, cursor: "grabbing" }}
-      style={{
-        position: "absolute",
-        left: `${note.x}%`,
-        top: `${note.y}%`,
-        rotate: `${note.rotation}deg`,
-      }}
-      className={`group/note w-44 sm:w-52 p-3.5 sm:p-4 rounded-md border ${theme.bg} ${theme.border} ${theme.text} shadow-[0_8px_20px_rgba(0,0,0,0.35)] ${
-        isMine
-          ? "cursor-grab active:cursor-grabbing hover:shadow-[0_12px_28px_rgba(0,0,0,0.5)]"
-          : "cursor-default"
-      } transition-shadow select-none`}
-    >
-      <div
-        className={`absolute -top-2 left-1/2 -translate-x-1/2 w-10 h-3.5 ${theme.tape} rounded-[1px] shadow-xs rotate-[-1deg] pointer-events-none`}
-      />
-
-      {isMine && (
-        <div className="absolute top-1 right-1 flex items-center gap-1 opacity-0 group-hover/note:opacity-100 transition-opacity">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenEdit(note);
-            }}
-            aria-label="Edit note"
-            className="w-5 h-5 rounded flex items-center justify-center bg-black/10 hover:bg-black/20 text-black/70 hover:text-black transition-colors cursor-pointer"
-          >
-            <FaPencilAlt size={9} />
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(note.id);
-            }}
-            aria-label="Delete note"
-            className="w-5 h-5 rounded flex items-center justify-center bg-black/10 hover:bg-rose-500 hover:text-white text-black/70 transition-colors cursor-pointer"
-          >
-            <FaTrash size={9} />
-          </button>
-        </div>
-      )}
-
-      <p className="text-[13px] sm:text-sm font-sans font-normal leading-snug break-words whitespace-pre-line mb-3 mt-1 pointer-events-none">
-        {note.text}
-      </p>
-
-      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-black/10 text-[10px]">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleLike(note.id);
-            }}
-            aria-label={isLiked ? "Unlike" : "Like"}
-            className={`inline-flex items-center gap-1 transition-transform active:scale-90 cursor-pointer ${
-              isLiked
-                ? "text-rose-600 font-semibold"
-                : "text-black/60 hover:text-black"
-            }`}
-          >
-            {isLiked ? (
-              <FaHeart size={10} className="text-rose-600" />
-            ) : (
-              <FaRegHeart size={10} />
-            )}
-            <span className="font-mono text-[10px]">{note.likes || 0}</span>
-          </button>
-          <span className="font-semibold truncate">{note.name}</span>
-        </div>
-        <span className={`font-mono shrink-0 ${theme.meta}`}>
-          {formatRelativeTime(note.date)}
-        </span>
-      </div>
-    </motion.div>
-  );
 }
 
 export default function GuestbookSection() {
-  const { t, i18n } = useTranslation();
-  const isRu = i18n.language?.startsWith("ru");
+  const { t } = useTranslation();
+  const { isSeason } = useSeason();
+  const isDesktop = useMediaQuery("(min-width: 768px)");
   const boardRef = useRef(null);
 
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [isComposerOpen, setIsComposerOpen] = useState(false);
-  const [editingNote, setEditingNote] = useState(null);
-
-  const [name, setName] = useState(getStoredName);
-  const [text, setText] = useState("");
-  const [color, setColor] = useState("yellow");
-  const [honeypot, setHoneypot] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [composer, setComposer] = useState(null);
+  const [composerError, setComposerError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [mySecrets, setMySecrets] = useState(getStoredSecrets);
   const [likedIds, setLikedIds] = useState(getStoredLiked);
+  const [savedName, setSavedName] = useState(getStoredName);
+  const [toasts, setToasts] = useState([]);
+  const [burst, setBurst] = useState(null);
+  const [expanded, setExpanded] = useState(false);
+
+  const likedRef = useRef(likedIds);
+  const toastIdRef = useRef(0);
+  const toastTimersRef = useRef(new Map());
+  const tRef = useRef(t);
+
+  tRef.current = t;
+
+  const pushToast = useCallback((message, type = "success") => {
+    const id = toastIdRef.current + 1;
+    toastIdRef.current = id;
+
+    setToasts((current) => [...current, { id, message, type }].slice(-3));
+
+    const timer = window.setTimeout(() => {
+      setToasts((current) => current.filter((toast) => toast.id !== id));
+      toastTimersRef.current.delete(id);
+    }, 3200);
+
+    toastTimersRef.current.set(id, timer);
+  }, []);
 
   useEffect(() => {
-    fetch("/api/guestbook")
-      .then((res) => {
-        if (!res.ok) throw new Error("Load failed");
-        return res.json();
-      })
-      .then((data) => {
-        if (data.messages) {
-          const storedPositions = getStoredPositions();
-          const positionedNotes = data.messages.map((note, index) => {
-            const fallback = getDeterministicPosition(index, note.id);
-            const custom = storedPositions[note.id];
-            return {
-              ...note,
-              x:
-                custom?.x ?? (typeof note.x === "number" ? note.x : fallback.x),
-              y:
-                custom?.y ?? (typeof note.y === "number" ? note.y : fallback.y),
-              rotation:
-                typeof note.rotation === "number"
-                  ? note.rotation
-                  : fallback.rotation,
-            };
-          });
-          setNotes(positionedNotes);
-        }
-      })
-      .catch(() => {
-        setErrorMessage(
-          isRu ? "Не удалось загрузить стикеры" : "Unable to load notes",
-        );
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [isRu]);
+    const timers = toastTimersRef.current;
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, []);
 
-  const handleOpenCreate = () => {
-    setEditingNote(null);
-    setText("");
-    setColor("yellow");
-    setErrorMessage("");
-    setIsComposerOpen(true);
-  };
+  useEffect(() => {
+    if (!isDesktop) setExpanded(false);
+  }, [isDesktop]);
 
-  const handleOpenEdit = (note) => {
-    setEditingNote(note);
-    setText(note.text);
-    setColor(note.color || "yellow");
-    setErrorMessage("");
-    setIsComposerOpen(true);
-  };
+  const loadNotes = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+
+    try {
+      const data = await guestbookApi.fetchNotes();
+      const positions = getStoredPositions();
+      const normalized = (data.messages || []).reduce(
+        (loadedNotes, note, index) => {
+          const storedPosition = positions[note.id];
+          const hasPosition =
+            (Number.isFinite(storedPosition?.x) &&
+              Number.isFinite(storedPosition?.y)) ||
+            (Number.isFinite(note.x) && Number.isFinite(note.y));
+          const normalizedNote = normalizeNote(note, index, positions);
+
+          if (hasPosition) {
+            loadedNotes.push(normalizedNote);
+          } else {
+            const position = pickFreePosition(loadedNotes, note.text);
+            loadedNotes.push({ ...normalizedNote, ...position });
+          }
+
+          return loadedNotes;
+        },
+        [],
+      );
+      setNotes(normalized);
+    } catch {
+      setLoadError(tRef.current("guestbookLoadError"));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadNotes();
+  }, [loadNotes]);
+
+  useEffect(() => {
+    if (!burst) return;
+    const timer = window.setTimeout(() => setBurst(null), 1150);
+    return () => window.clearTimeout(timer);
+  }, [burst]);
+
+  const applyLiked = useCallback((nextLiked) => {
+    likedRef.current = nextLiked;
+    setLikedIds(nextLiked);
+    saveStoredLiked(nextLiked);
+  }, []);
 
   const handleToggleLike = async (noteId) => {
-    const isLiked = likedIds.includes(noteId);
-    const nextLiked = isLiked
-      ? likedIds.filter((id) => id !== noteId)
-      : [...likedIds, noteId];
+    const previousLiked = likedRef.current;
+    const currentlyLiked = previousLiked.includes(noteId);
+    const previousLikes =
+      notes.find((note) => note.id === noteId)?.likes || 0;
 
-    setLikedIds(nextLiked);
-    try {
-      localStorage.setItem(STORAGE_LIKED_KEY, JSON.stringify(nextLiked));
-    } catch {}
+    applyLiked(
+      currentlyLiked
+        ? previousLiked.filter((id) => id !== noteId)
+        : [...previousLiked, noteId],
+    );
 
-    setNotes((prev) =>
-      prev.map((n) => {
-        if (n.id !== noteId) return n;
-        const current = n.likes || 0;
-        return {
-          ...n,
-          likes: isLiked ? Math.max(0, current - 1) : current + 1,
-        };
-      }),
+    setNotes((current) =>
+      current.map((note) =>
+        note.id === noteId
+          ? {
+              ...note,
+              likes: Math.max(
+                0,
+                (note.likes || 0) + (currentlyLiked ? -1 : 1),
+              ),
+            }
+          : note,
+      ),
     );
 
     try {
-      const response = await fetch("/api/guestbook", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: isLiked ? "unlike" : "like",
-          id: noteId,
-        }),
-      });
-      const data = await response.json();
-      if (data.success && typeof data.likes === "number") {
-        setNotes((prev) =>
-          prev.map((n) => (n.id === noteId ? { ...n, likes: data.likes } : n)),
+      const data = currentlyLiked
+        ? await guestbookApi.unlikeNote(noteId)
+        : await guestbookApi.likeNote(noteId);
+
+      if (typeof data.likes === "number") {
+        setNotes((current) =>
+          current.map((note) =>
+            note.id === noteId ? { ...note, likes: data.likes } : note,
+          ),
         );
       }
-    } catch {}
+    } catch {
+      applyLiked(previousLiked);
+      setNotes((current) =>
+        current.map((note) =>
+          note.id === noteId ? { ...note, likes: previousLikes } : note,
+        ),
+      );
+      pushToast(t("guestbookLikeError"), "error");
+    }
   };
 
-  const handleMove = (noteId, newX, newY) => {
-    setNotes((prev) =>
-      prev.map((n) => (n.id === noteId ? { ...n, x: newX, y: newY } : n)),
+  const handleMove = (noteId, x, y) => {
+    setNotes((current) =>
+      current.map((note) => (note.id === noteId ? { ...note, x, y } : note)),
     );
-
-    try {
-      const stored = getStoredPositions();
-      stored[noteId] = { x: newX, y: newY };
-      localStorage.setItem(STORAGE_POSITIONS_KEY, JSON.stringify(stored));
-    } catch {}
+    saveStoredPosition(noteId, x, y);
 
     const secret = mySecrets[noteId];
     if (secret) {
-      fetch("/api/guestbook", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "move",
-          id: noteId,
-          secret,
-          x: newX,
-          y: newY,
-        }),
-      }).catch(() => {});
+      guestbookApi
+        .moveNote({ id: noteId, secret, x, y })
+        .catch(() => {});
     }
   };
 
-  const handleDelete = async (noteId) => {
-    const secret = mySecrets[noteId];
-    if (!secret) return;
-
-    const confirmed = window.confirm(
-      isRu ? "Удалить этот стикер?" : "Delete this note?",
-    );
-    if (!confirmed) return;
-
-    try {
-      const response = await fetch("/api/guestbook", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "delete",
-          id: noteId,
-          secret,
-        }),
-      });
-
-      if (!response.ok) throw new Error("Delete failed");
-
-      setNotes((prev) => prev.filter((n) => n.id !== noteId));
-      const nextSecrets = { ...mySecrets };
-      delete nextSecrets[noteId];
-      setMySecrets(nextSecrets);
-      try {
-        localStorage.setItem(
-          STORAGE_MY_SECRETS_KEY,
-          JSON.stringify(nextSecrets),
-        );
-        const stored = getStoredPositions();
-        delete stored[noteId];
-        localStorage.setItem(STORAGE_POSITIONS_KEY, JSON.stringify(stored));
-      } catch {}
-    } catch {
-      alert(isRu ? "Не удалось удалить стикер" : "Failed to delete note");
-    }
+  const handleOpenCreate = () => {
+    setComposerError("");
+    setComposer({ note: null });
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setErrorMessage("");
-
-    if (honeypot) return;
-
-    if (!name.trim()) {
-      setErrorMessage(
-        isRu ? "Пожалуйста, введи имя." : "Please enter your name.",
-      );
+  const handleOpenEdit = (note) => {
+    if (!mySecrets[note.id]) {
+      pushToast(t("guestbookUnauthorized"), "error");
       return;
     }
+    setComposerError("");
+    setComposer({ note });
+  };
 
-    if (text.trim().length < 2) {
-      setErrorMessage(
-        isRu
-          ? "Сообщение слишком короткое (минимум 2 символа)."
-          : "Message is too short (min 2 chars).",
-      );
-      return;
-    }
-
-    if (text.trim().length > 160) {
-      setErrorMessage(
-        isRu
-          ? "Сообщение слишком длинное (максимум 160 символов)."
-          : "Message is too long (max 160 chars).",
-      );
-      return;
-    }
-
+  const handleSubmit = async ({ name, text, color }) => {
+    const editingNote = composer?.note;
     setSubmitting(true);
+    setComposerError("");
+
     try {
       if (editingNote) {
         const secret = mySecrets[editingNote.id];
         if (!secret) throw new Error("Unauthorized");
 
-        const response = await fetch("/api/guestbook", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "edit",
-            id: editingNote.id,
-            secret,
-            text: text.trim(),
-            color,
-          }),
+        const data = await guestbookApi.editNote({
+          id: editingNote.id,
+          secret,
+          text,
+          color,
         });
+        const updated = data.message || {};
 
-        const result = await response.json();
-        if (!response.ok) {
-          throw new Error(result.error || "Update failed");
-        }
-
-        setNotes((prev) =>
-          prev.map((n) => (n.id === editingNote.id ? result.message : n)),
+        setNotes((current) =>
+          current.map((note) =>
+            note.id === editingNote.id
+              ? {
+                  ...note,
+                  text: updated.text ?? text,
+                  color: updated.color ?? color,
+                  editedAt: updated.editedAt || new Date().toISOString(),
+                }
+              : note,
+          ),
         );
-        setIsComposerOpen(false);
-        setEditingNote(null);
+        setComposer(null);
+        pushToast(t("guestbookUpdated"));
       } else {
-        if (!name.trim()) return;
-
-        const posX = Math.floor(Math.random() * 45) + 12;
-        const posY = Math.floor(Math.random() * 40) + 15;
-
-        const response = await fetch("/api/guestbook", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: name.trim(),
-            text: text.trim(),
-            color,
-            honeypot,
-            x: posX,
-            y: posY,
-          }),
+        const position = pickFreePosition(notes, text);
+        const rotation = Math.floor(Math.random() * 7) - 3;
+        const data = await guestbookApi.createNote({
+          name,
+          text,
+          color,
+          x: position.x,
+          y: position.y,
+          rotation,
         });
+        const created = normalizeNote(
+          {
+            ...data.message,
+            x: data.message?.x ?? position.x,
+            y: data.message?.y ?? position.y,
+            rotation: data.message?.rotation ?? rotation,
+          },
+          0,
+          getStoredPositions(),
+        );
 
-        const result = await response.json();
-        if (!response.ok) {
-          throw new Error(result.error || "Submit failed");
-        }
+        setNotes((current) => [created, ...current]);
 
-        const newNoteWithPos = {
-          ...result.message,
-          x: result.message?.x ?? posX,
-          y: result.message?.y ?? posY,
-          rotation:
-            result.message?.rotation ?? Math.floor(Math.random() * 8) - 4,
-        };
-
-        setNotes((prev) => [newNoteWithPos, ...prev]);
-        setText("");
-        setIsComposerOpen(false);
-
-        if (result.secret && result.message?.id) {
+        if (data.secret && data.message?.id) {
           const nextSecrets = {
             ...mySecrets,
-            [result.message.id]: result.secret,
+            [data.message.id]: data.secret,
           };
           setMySecrets(nextSecrets);
-          try {
-            localStorage.setItem(
-              STORAGE_MY_SECRETS_KEY,
-              JSON.stringify(nextSecrets),
-            );
-            localStorage.setItem(STORAGE_USER_KEY, name.trim());
-            const stored = getStoredPositions();
-            stored[result.message.id] = {
-              x: newNoteWithPos.x,
-              y: newNoteWithPos.y,
-            };
-            localStorage.setItem(STORAGE_POSITIONS_KEY, JSON.stringify(stored));
-          } catch {}
+          saveStoredSecrets(nextSecrets);
+          saveStoredName(name);
+          setSavedName(name);
+          saveStoredPosition(data.message.id, created.x, created.y);
         }
+
+        setComposer(null);
+        pushToast(t("guestbookSaved"));
+        setBurst({ id: Date.now(), x: created.x, y: created.y });
       }
-    } catch (err) {
-      if (err.message === "Content not allowed") {
-        setErrorMessage(
-          isRu
-            ? "Ссылки и ненормативная лексика запрещены."
-            : "Links and slurs are not allowed.",
-        );
-      } else if (err.message === "Please wait before posting again") {
-        setErrorMessage(
-          isRu
-            ? "Подожди немного перед наклейкой следующего стикера."
-            : "Please wait before posting again.",
-        );
-      } else {
-        setErrorMessage(
-          isRu
-            ? "Не удалось сохранить стикер. Проверь текст."
-            : "Failed to save note. Check your text.",
-        );
-      }
+    } catch (error) {
+      setComposerError(mapApiError(error.message, tRef.current));
     } finally {
       setSubmitting(false);
     }
   };
 
+  const handleRequestDelete = (note) => {
+    if (!mySecrets[note.id]) {
+      pushToast(t("guestbookUnauthorized"), "error");
+      return;
+    }
+    setPendingDelete(note);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+
+    const secret = mySecrets[pendingDelete.id];
+    if (!secret) {
+      setPendingDelete(null);
+      pushToast(t("guestbookUnauthorized"), "error");
+      return;
+    }
+
+    setDeleting(true);
+    try {
+      await guestbookApi.deleteNote({
+        id: pendingDelete.id,
+        secret,
+      });
+
+      setNotes((current) =>
+        current.filter((note) => note.id !== pendingDelete.id),
+      );
+
+      const nextSecrets = { ...mySecrets };
+      delete nextSecrets[pendingDelete.id];
+      setMySecrets(nextSecrets);
+      saveStoredSecrets(nextSecrets);
+
+      forgetStoredNote(pendingDelete.id);
+      applyLiked(likedRef.current.filter((id) => id !== pendingDelete.id));
+
+      setPendingDelete(null);
+      pushToast(t("guestbookDeleted"));
+    } catch {
+      pushToast(t("guestbookDeleteError"), "error");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <section id="guestbook" className="px-6 py-12 sm:py-16">
-      <div className="max-w-2xl mx-auto space-y-4">
-        <div className="flex items-center justify-between mb-5">
-          <div>
-            <h2 className="text-xl font-semibold text-white tracking-tight">
-              {isRu ? "доска заметок" : "sticky notes"}
-            </h2>
-            <p className="text-xs text-zinc-500 mt-1">
-              {isRu
-                ? "перетаскивай свои стикеры или наклей новый (ссылки запрещены)"
-                : "drag your notes around or pin a new one (no links allowed)"}
+      <div
+        className={`mx-auto space-y-4 transition-[max-width] duration-300 ${
+          expanded && isDesktop ? "max-w-5xl" : "max-w-3xl"
+        }`}
+      >
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-semibold tracking-tight text-white">
+                {t("guestbook")}
+              </h2>
+              {!loading && !loadError && (
+                <span className="rounded-full border border-zinc-800 px-2 py-0.5 text-[10px] font-mono text-zinc-500">
+                  {t("guestbookNotes", { count: notes.length })}
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-zinc-500">
+              {t("guestbookSubtitle")}
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleOpenCreate}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-zinc-100 text-zinc-950 text-xs font-medium hover:bg-white transition-all cursor-pointer shadow-sm shrink-0"
-          >
-            <FaPlus size={10} />
-            <span>{isRu ? "Наклеить стикер" : "Stick note"}</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {isDesktop && (
+              <button
+                type="button"
+                onClick={() => setExpanded((value) => !value)}
+                aria-expanded={expanded}
+                aria-controls="guestbook-board"
+                aria-label={
+                  expanded ? t("guestbookCollapse") : t("guestbookExpand")
+                }
+                title={expanded ? t("guestbookCollapse") : t("guestbookExpand")}
+                className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 text-xs text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white"
+              >
+                {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+                <span className="hidden sm:inline">
+                  {expanded ? t("guestbookCollapse") : t("guestbookExpand")}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleOpenCreate}
+              className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-zinc-100 px-3.5 text-xs font-medium text-zinc-950 shadow-sm transition-all hover:bg-white"
+            >
+              <FaPlus size={10} />
+              <span>{t("guestbookAdd")}</span>
+            </button>
+          </div>
         </div>
 
         <div
+          id="guestbook-board"
           ref={boardRef}
-          className="relative w-full h-[460px] sm:h-[500px] rounded-2xl border border-zinc-800/80 bg-zinc-950/70 overflow-hidden select-none shadow-2xl [background-image:radial-gradient(#27272a_1.2px,transparent_1.2px)] [background-size:22px_22px]"
+          aria-busy={loading}
+          className={`${BOARD_CLASS} border-zinc-800/80 ${
+            isDesktop
+              ? `select-none transition-[height] duration-300 ${
+                  expanded
+                    ? "h-[min(82vh,900px)]"
+                    : "h-[clamp(520px,64vh,700px)]"
+                }`
+              : "flex flex-col gap-3 p-3 sm:p-4"
+          }`}
         >
           {loading ? (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-xs font-mono text-zinc-600 animate-pulse">
+            <div
+              className={`flex items-center justify-center ${
+                isDesktop
+                  ? "absolute inset-0"
+                  : "min-h-[260px] flex-col gap-3"
+              }`}
+            >
+              <Loader2
+                size={18}
+                className="animate-spin text-zinc-600"
+              />
+              <span className="text-xs font-mono text-zinc-600">
                 {t("loading")}
               </span>
             </div>
+          ) : loadError ? (
+            <div
+              className={`flex flex-col items-center justify-center gap-3 px-6 text-center ${
+                isDesktop ? "absolute inset-0" : "min-h-[260px]"
+              }`}
+            >
+              <p className="text-sm text-zinc-400">{loadError}</p>
+              <button
+                type="button"
+                onClick={loadNotes}
+                className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white"
+              >
+                {t("guestbookRetry")}
+              </button>
+            </div>
           ) : notes.length === 0 ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none p-6 text-center">
-              <div className="w-10 h-10 rounded-full border border-zinc-800 bg-zinc-900/60 flex items-center justify-center mb-3">
-                <FaPlus className="text-zinc-600" size={14} />
+            <div
+              className={`flex flex-col items-center justify-center px-6 text-center ${
+                isDesktop ? "absolute inset-0" : "min-h-[300px]"
+              }`}
+            >
+              <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/60">
+                <StickyNoteIcon
+                  className={isSeason ? "text-amber-300/70" : "text-zinc-600"}
+                  size={16}
+                />
               </div>
-              <p className="text-sm text-zinc-400 font-medium">
-                {isRu ? "Доска пока пуста" : "The board is empty"}
+              <p className="text-sm font-medium text-zinc-300">
+                {t("guestbookEmptyTitle")}
               </p>
-              <p className="text-xs text-zinc-600 mt-1 max-w-xs">
-                {isRu
-                  ? "Нажми кнопку «Наклеить стикер», чтобы оставить первую заметку"
-                  : "Click Stick note to pin the very first note on this wall"}
+              <p className="mt-1 max-w-xs text-xs text-zinc-600">
+                {t("guestbookEmptyText")}
               </p>
             </div>
           ) : (
-            notes.map((note) => {
-              const theme = NOTE_THEMES[note.color] || NOTE_THEMES.yellow;
-              const isMine = Boolean(mySecrets[note.id]);
-              const isLiked = likedIds.includes(note.id);
+            notes.map((note, index) => (
+              <StickyNote
+                key={note.id}
+                note={note}
+                theme={getTheme(note.color)}
+                isMine={Boolean(mySecrets[note.id])}
+                isLiked={likedIds.includes(note.id)}
+                isDesktop={isDesktop}
+                boardRef={boardRef}
+                stackIndex={notes.length - index}
+                onToggleLike={handleToggleLike}
+                onOpenEdit={handleOpenEdit}
+                onDelete={handleRequestDelete}
+                onMove={handleMove}
+              />
+            ))
+          )}
 
-              return (
-                <StickyNote
-                  key={note.id}
-                  note={note}
-                  theme={theme}
-                  isMine={isMine}
-                  isLiked={isLiked}
-                  boardRef={boardRef}
-                  onToggleLike={handleToggleLike}
-                  onOpenEdit={handleOpenEdit}
-                  onDelete={handleDelete}
-                  onMove={handleMove}
-                />
-              );
-            })
+          {burst && (
+            <ConfettiBurst key={burst.id} x={burst.x} y={burst.y} />
           )}
         </div>
       </div>
 
       <AnimatePresence>
-        {isComposerOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              transition={{ duration: 0.2 }}
-              className="relative w-full max-w-sm rounded-xl border border-zinc-800 bg-zinc-900 p-5 shadow-2xl"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-medium text-white">
-                  {editingNote
-                    ? isRu
-                      ? "Редактировать стикер"
-                      : "Edit note"
-                    : isRu
-                      ? "Новый стикер"
-                      : "Pin a note"}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsComposerOpen(false);
-                    setEditingNote(null);
-                  }}
-                  className="text-zinc-500 hover:text-white transition-colors cursor-pointer"
-                >
-                  <FaTimes size={13} />
-                </button>
-              </div>
-
-              <form onSubmit={handleSubmit} className="space-y-3.5">
-                <div className="hidden">
-                  <input
-                    type="text"
-                    name="website"
-                    value={honeypot}
-                    onChange={(e) => setHoneypot(e.target.value)}
-                    tabIndex={-1}
-                    autoComplete="off"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5">
-                    {isRu ? "Твоё имя" : "Your name"}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={30}
-                    value={name}
-                    disabled={Boolean(editingNote)}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder={isRu ? "никнейм..." : "nickname..."}
-                    className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-white placeholder-zinc-600 focus:outline-hidden focus:border-zinc-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5">
-                    {isRu ? "Цвет стикера" : "Note color"}
-                  </label>
-                  <div className="flex items-center gap-2">
-                    {COLOR_OPTIONS.map((c) => (
-                      <button
-                        key={c.key}
-                        type="button"
-                        onClick={() => setColor(c.key)}
-                        className={`w-6 h-6 rounded-full ${c.dot} transition-transform cursor-pointer ${
-                          color === c.key
-                            ? "ring-2 ring-white ring-offset-2 ring-offset-zinc-900 scale-110"
-                            : "opacity-70 hover:opacity-100 hover:scale-105"
-                        }`}
-                        title={c.name}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5">
-                    {isRu ? "Текст заметки" : "Message"}
-                  </label>
-                  <div className="relative">
-                    <textarea
-                      required
-                      rows={3}
-                      maxLength={160}
-                      value={text}
-                      onChange={(e) => setText(e.target.value)}
-                      placeholder={
-                        isRu
-                          ? "оставь привет, совет или мысль..."
-                          : "say hi, leave feedback or a quick thought..."
-                      }
-                      className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-white placeholder-zinc-600 focus:outline-hidden focus:border-zinc-600 resize-none"
-                    />
-                    <span className="absolute bottom-2 right-2.5 text-[10px] font-mono text-zinc-600">
-                      {text.length}/160
-                    </span>
-                  </div>
-                </div>
-
-                {errorMessage && (
-                  <p className="text-xs text-rose-400 bg-rose-950/40 border border-rose-900/60 rounded-md px-2.5 py-1.5 leading-snug">
-                    {errorMessage}
-                  </p>
-                )}
-
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsComposerOpen(false);
-                      setEditingNote(null);
-                    }}
-                    className="px-3 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-white transition-colors cursor-pointer"
-                  >
-                    {isRu ? "Отмена" : "Cancel"}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting || !text.trim() || !name.trim()}
-                    className="px-4 py-1.5 rounded-lg bg-zinc-100 text-zinc-950 text-xs font-medium hover:bg-white transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    {submitting
-                      ? isRu
-                        ? "Сохранение..."
-                        : "Saving..."
-                      : isRu
-                        ? "Прикрепить"
-                        : "Pin note"}
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </div>
+        {composer && (
+          <NoteComposer
+            key={composer.note?.id || "new-note"}
+            editing={composer.note}
+            initialName={savedName}
+            submitting={submitting}
+            serverError={composerError}
+            onClose={() => {
+              setComposer(null);
+              setComposerError("");
+            }}
+            onSubmit={handleSubmit}
+            onClearError={() => setComposerError("")}
+          />
         )}
       </AnimatePresence>
+
+      <AnimatePresence>
+        {pendingDelete && (
+          <ConfirmDialog
+            title={t("guestbookDeleteTitle")}
+            description={t("guestbookDeleteText")}
+            confirmLabel={t("guestbookDeleteConfirm")}
+            busy={deleting}
+            onCancel={() => {
+              if (!deleting) setPendingDelete(null);
+            }}
+            onConfirm={handleConfirmDelete}
+          />
+        )}
+      </AnimatePresence>
+
+      <ToastStack toasts={toasts} />
     </section>
   );
 }

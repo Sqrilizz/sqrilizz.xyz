@@ -1,16 +1,18 @@
 import { motion } from "framer-motion";
 import { FaGithub, FaTelegram, FaDiscord, FaGlobe } from "react-icons/fa";
 import { SiModrinth } from "react-icons/si";
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import WeatherWidget from "../ui/WeatherWidget";
 import GitHubGraph from "../ui/GitHubGraph";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { copyText } from "../../utils/clipboard";
 import {
   getDefaultDiscordAvatarUrl,
   getDiscordAvatarUrl,
 } from "../../config/discord";
 
-const ROLES = [
+const FALLBACK_ROLES = [
   "developer",
   "minecraft modder",
   "bot builder",
@@ -20,17 +22,24 @@ const ROLES = [
 
 function useTypingEffect(
   words,
+  enabled = true,
   typingSpeed = 80,
   deletingSpeed = 50,
   pauseTime = 2000,
 ) {
-  const [display, setDisplay] = useState("");
+  const [display, setDisplay] = useState(enabled ? "" : words[0] || "");
   const [wordIndex, setWordIndex] = useState(0);
   const [charIndex, setCharIndex] = useState(0);
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
+    if (!enabled) {
+      setDisplay(words[0] || "");
+      return;
+    }
+
     const current = words[wordIndex];
+    if (!current) return;
     let timeout;
 
     if (!isDeleting && charIndex < current.length) {
@@ -53,12 +62,13 @@ function useTypingEffect(
     return () => clearTimeout(timeout);
   }, [
     charIndex,
+    enabled,
     isDeleting,
+    pauseTime,
+    deletingSpeed,
+    typingSpeed,
     wordIndex,
     words,
-    typingSpeed,
-    deletingSpeed,
-    pauseTime,
   ]);
 
   return display;
@@ -66,16 +76,28 @@ function useTypingEffect(
 
 export default function HeroSection() {
   const { t } = useTranslation();
-  const typedRole = useTypingEffect(ROLES);
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const roles = useMemo(() => {
+    const translated = t("roles", { returnObjects: true });
+    return Array.isArray(translated) && translated.length > 0
+      ? translated
+      : FALLBACK_ROLES;
+  }, [t]);
+  const typedRole = useTypingEffect(roles, !reduceMotion);
   const [avatar, setAvatar] = useState("/avatar.webp");
-  const [showCopied, setShowCopied] = useState(false);
+  const [copyState, setCopyState] = useState("idle");
   const [discordStatus, setDiscordStatus] = useState("offline");
+  const copyTimerRef = useRef(null);
 
-  const handleDiscordClick = (e) => {
-    e.preventDefault();
-    navigator.clipboard.writeText("sqrilizz");
-    setShowCopied(true);
-    setTimeout(() => setShowCopied(false), 2000);
+  useEffect(() => {
+    return () => clearTimeout(copyTimerRef.current);
+  }, []);
+
+  const handleDiscordClick = async () => {
+    const copied = await copyText("sqrilizz");
+    setCopyState(copied ? "copied" : "error");
+    clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopyState("idle"), 2400);
   };
 
   const statusColors = {
@@ -83,6 +105,12 @@ export default function HeroSection() {
     idle: "#faa61a",
     dnd: "#f04747",
     offline: "#747f8d",
+  };
+  const statusLabels = {
+    online: "statusOnline",
+    idle: "statusIdle",
+    dnd: "statusDnd",
+    offline: "statusOffline",
   };
 
   useEffect(() => {
@@ -105,12 +133,7 @@ export default function HeroSection() {
   const socials = [
     { icon: FaGithub, href: "https://github.com/Sqrilizz", label: "GitHub" },
     { icon: FaTelegram, href: "https://t.me/sqrilizz", label: "Telegram" },
-    {
-      icon: FaDiscord,
-      href: "#",
-      onClick: handleDiscordClick,
-      label: "Discord",
-    },
+    { icon: FaDiscord, onClick: handleDiscordClick, label: "Discord" },
     {
       icon: SiModrinth,
       href: "https://modrinth.com/user/Sqrilizz",
@@ -123,7 +146,7 @@ export default function HeroSection() {
     <section className="min-h-[85vh] flex items-center px-6 py-16 sm:py-20">
       <div className="max-w-3xl mx-auto w-full">
         <motion.div
-          initial={{ opacity: 0, y: 24 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: "easeOut" }}
           className="flex flex-col items-start gap-6"
@@ -132,11 +155,16 @@ export default function HeroSection() {
             <img
               src={avatar}
               alt="Matvei"
-              className="w-20 h-20 rounded-2xl border border-zinc-800 object-cover bg-zinc-900"
+              width="80"
+              height="80"
+              className="h-20 w-20 rounded-2xl border border-zinc-800 bg-zinc-900 object-cover"
               onError={() => setAvatar("/avatar.webp")}
             />
-            <div
-              className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border-[2.5px] border-zinc-950"
+            <span
+              role="img"
+              aria-label={t(statusLabels[discordStatus] || statusLabels.offline)}
+              title={t(statusLabels[discordStatus] || statusLabels.offline)}
+              className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-[2.5px] border-zinc-950"
               style={{ backgroundColor: statusColors[discordStatus] }}
             />
           </div>
@@ -145,20 +173,24 @@ export default function HeroSection() {
             <h1 className="text-5xl md:text-6xl font-bold tracking-tight text-white">
               Matvei
             </h1>
-            <p className="text-zinc-400 text-sm font-mono mt-2 h-5">
-              {typedRole}
-              <span className="animate-pulse">|</span>
+            <p className="mt-2 h-5 font-mono text-sm text-zinc-400">
+              <span aria-hidden="true">
+                {typedRole}
+                {!reduceMotion && <span className="animate-pulse">|</span>}
+              </span>
+              <span className="sr-only">{roles[0]}</span>
             </p>
-            <p className="text-zinc-400 text-lg mt-3 leading-relaxed max-w-lg">
+            <p className="mt-3 max-w-lg text-lg leading-relaxed text-zinc-400">
               {t("heroTagline")}
             </p>
           </div>
 
           <div className="flex items-center gap-2 text-sm text-zinc-500">
             <svg
-              className="w-3.5 h-3.5"
+              className="h-3.5 w-3.5"
               fill="currentColor"
               viewBox="0 0 20 20"
+              aria-hidden="true"
             >
               <path
                 fillRule="evenodd"
@@ -166,38 +198,64 @@ export default function HeroSection() {
                 clipRule="evenodd"
               />
             </svg>
-            <span>Tallinn, Estonia</span>
-            <span className="text-zinc-700 mx-1">·</span>
+            <span>{t("heroLocation")}</span>
+            <span className="mx-1 text-zinc-700">·</span>
             <WeatherWidget />
           </div>
 
-          <div className="flex items-center gap-2 relative">
-            {socials.map((s, i) => (
-              <motion.a
-                key={i}
-                href={s.href}
-                target={s.onClick ? undefined : "_blank"}
-                rel={s.onClick ? undefined : "noopener noreferrer"}
-                onClick={s.onClick}
-                className="w-10 h-10 rounded-xl bg-zinc-900/80 border border-zinc-800 flex items-center justify-center text-zinc-500 hover:text-white hover:border-zinc-700 transition-all duration-200 cursor-pointer"
-                whileHover={{ y: -2 }}
-                whileTap={{ scale: 0.95 }}
-                title={s.label}
-              >
-                <s.icon size={17} />
-              </motion.a>
-            ))}
+          <div className="relative flex items-center gap-2">
+            {socials.map((social) => {
+              const Icon = social.icon;
+              const content = <Icon size={17} aria-hidden="true" />;
+              const className =
+                "flex h-11 w-11 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/80 text-zinc-500 transition-colors hover:border-zinc-700 hover:text-white";
 
-            {showCopied && (
-              <motion.span
-                initial={{ opacity: 0, x: -5 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0 }}
-                className="text-xs text-emerald-400 ml-2"
-              >
-                copied!
-              </motion.span>
-            )}
+              if (social.onClick) {
+                return (
+                  <motion.button
+                    key={social.label}
+                    type="button"
+                    onClick={social.onClick}
+                    whileHover={reduceMotion ? undefined : { y: -2 }}
+                    whileTap={reduceMotion ? undefined : { scale: 0.95 }}
+                    className={`${className} cursor-pointer`}
+                    title={social.label}
+                    aria-label={t("copyDiscord")}
+                  >
+                    {content}
+                  </motion.button>
+                );
+              }
+
+              return (
+                <motion.a
+                  key={social.label}
+                  href={social.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  whileHover={reduceMotion ? undefined : { y: -2 }}
+                  whileTap={reduceMotion ? undefined : { scale: 0.95 }}
+                  className={className}
+                  title={social.label}
+                  aria-label={social.label}
+                >
+                  {content}
+                </motion.a>
+              );
+            })}
+
+            <span
+              aria-live="polite"
+              className={`ml-2 text-xs ${
+                copyState === "error" ? "text-red-400" : "text-emerald-400"
+              }`}
+            >
+              {copyState === "copied"
+                ? t("copied")
+                : copyState === "error"
+                  ? t("copyFailed")
+                  : ""}
+            </span>
           </div>
 
           <div className="w-full pt-1">

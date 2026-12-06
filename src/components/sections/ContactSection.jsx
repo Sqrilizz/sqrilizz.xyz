@@ -1,18 +1,24 @@
 import { motion } from "framer-motion";
 import { FaTelegram, FaEnvelope, FaDiscord } from "react-icons/fa";
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { copyText } from "../../utils/clipboard";
 
 export default function ContactSection() {
   const { t } = useTranslation();
-  const [visitorCount, setVisitorCount] = useState(0);
-  const [discordCopied, setDiscordCopied] = useState(false);
+  const [visitorCount, setVisitorCount] = useState(null);
+  const [copyState, setCopyState] = useState("idle");
+  const copyTimerRef = useRef(null);
 
-  const handleDiscordClick = (e) => {
-    e.preventDefault();
-    navigator.clipboard.writeText("sqrilizz");
-    setDiscordCopied(true);
-    setTimeout(() => setDiscordCopied(false), 2000);
+  useEffect(() => {
+    return () => clearTimeout(copyTimerRef.current);
+  }, []);
+
+  const handleDiscordClick = async () => {
+    const copied = await copyText("sqrilizz");
+    setCopyState(copied ? "copied" : "error");
+    clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopyState("idle"), 2400);
   };
 
   const contacts = [
@@ -30,28 +36,37 @@ export default function ContactSection() {
     },
     {
       icon: FaDiscord,
-      label: discordCopied ? t("copied") : "Discord",
+      label: "Discord",
       value: "sqrilizz",
-      href: "#",
       onClick: handleDiscordClick,
-      isCopied: discordCopied,
+      isCopied: copyState === "copied",
+      isError: copyState === "error",
     },
   ];
 
   useEffect(() => {
-    fetch("/api/visitor")
-      .then((r) => r.json())
+    const controller = new AbortController();
+
+    fetch("/api/visitor", { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Visitor counter unavailable");
+        return response.json();
+      })
       .then((data) => {
-        if (data.success) setVisitorCount(data.totalCount || 0);
+        if (data.success && typeof data.totalCount === "number") {
+          setVisitorCount(data.totalCount);
+        }
       })
       .catch(() => {});
+
+    return () => controller.abort();
   }, []);
 
   return (
-    <section id="contact" className="py-24 px-6">
-      <div className="max-w-3xl mx-auto">
+    <section id="contact" className="py-24 px-4 sm:px-6">
+      <div className="mx-auto max-w-3xl">
         <motion.h2
-          className="text-2xl font-semibold text-white mb-10"
+          className="mb-10 text-2xl font-semibold text-white"
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
@@ -61,61 +76,87 @@ export default function ContactSection() {
         </motion.h2>
 
         <motion.div
-          className="flex flex-col sm:flex-row gap-3"
+          className="flex flex-col gap-3 sm:flex-row"
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-60px" }}
           transition={{ duration: 0.5 }}
         >
-          {contacts.map((c, i) => {
-            const isButton = Boolean(c.onClick);
+          {contacts.map((contact) => {
+            const isButton = Boolean(contact.onClick);
             const Tag = isButton ? "button" : "a";
             const props = isButton
-              ? { type: "button", onClick: c.onClick }
+              ? { type: "button", onClick: contact.onClick }
               : {
-                  href: c.href,
-                  target: "_blank",
-                  rel: "noopener noreferrer",
+                  href: contact.href,
+                  target: contact.href.startsWith("http")
+                    ? "_blank"
+                    : undefined,
+                  rel: contact.href.startsWith("http")
+                    ? "noopener noreferrer"
+                    : undefined,
                 };
 
             return (
               <Tag
-                key={i}
+                key={contact.label}
                 {...props}
-                className={`flex items-center gap-3 px-5 py-4 rounded-xl bg-zinc-900/40 border transition-all duration-200 group flex-1 text-left cursor-pointer ${
-                  c.isCopied
+                aria-label={isButton ? t("copyDiscord") : undefined}
+                className={`group flex min-h-[76px] flex-1 cursor-pointer items-center gap-3 rounded-xl border px-5 py-4 text-left transition-colors duration-200 ${
+                  contact.isCopied
                     ? "border-emerald-500/50 bg-emerald-950/20"
-                    : "border-zinc-800/70 hover:border-zinc-700 hover:bg-zinc-900/60"
+                    : contact.isError
+                      ? "border-red-500/50 bg-red-950/20"
+                      : "border-zinc-800/70 bg-zinc-900/40 hover:border-zinc-700 hover:bg-zinc-900/60"
                 }`}
               >
-                <c.icon
-                  className={`transition-colors duration-200 ${
-                    c.isCopied
+                <contact.icon
+                  aria-hidden="true"
+                  className={`shrink-0 transition-colors duration-200 ${
+                    contact.isCopied
                       ? "text-emerald-400"
-                      : "text-zinc-600 group-hover:text-white"
+                      : contact.isError
+                        ? "text-red-400"
+                        : "text-zinc-500 group-hover:text-white"
                   }`}
                   size={18}
                 />
                 <div className="min-w-0">
                   <div
                     className={`text-[11px] uppercase tracking-wider transition-colors ${
-                      c.isCopied
-                        ? "text-emerald-400 font-semibold"
-                        : "text-zinc-600"
+                      contact.isCopied
+                        ? "font-semibold text-emerald-400"
+                        : contact.isError
+                          ? "font-semibold text-red-400"
+                          : "text-zinc-500"
                     }`}
                   >
-                    {c.label}
+                    {contact.isCopied
+                      ? t("copied")
+                      : contact.isError
+                        ? t("copyFailed")
+                        : contact.label}
                   </div>
-                  <div className="text-sm text-zinc-300 truncate">{c.value}</div>
+                  <div className="truncate text-sm text-zinc-300">
+                    {contact.value}
+                  </div>
                 </div>
               </Tag>
             );
           })}
         </motion.div>
 
-        {visitorCount > 0 && (
+        <span className="sr-only" aria-live="polite">
+          {copyState === "copied"
+            ? t("copied")
+            : copyState === "error"
+              ? t("copyFailed")
+              : ""}
+        </span>
+
+        {visitorCount !== null && visitorCount > 0 && (
           <motion.p
-            className="mt-10 text-sm text-zinc-700"
+            className="mt-10 text-sm text-zinc-600"
             initial={{ opacity: 0 }}
             whileInView={{ opacity: 1 }}
             viewport={{ once: true }}
