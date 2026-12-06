@@ -18,7 +18,41 @@ const langColors = {
   Shell: "#89e051",
 };
 
+function getMostActiveRepository(commits) {
+  const repositories = new Map();
+
+  commits.forEach((commit) => {
+    const timestamp = Date.parse(commit.date);
+    if (!commit.repoFullName || !Number.isFinite(timestamp)) return;
+
+    const repository = repositories.get(commit.repoFullName);
+    if (repository) {
+      repository.count += 1;
+      repository.latestTimestamp = Math.max(
+        repository.latestTimestamp,
+        timestamp,
+      );
+      return;
+    }
+
+    repositories.set(commit.repoFullName, {
+      count: 1,
+      latestTimestamp: timestamp,
+    });
+  });
+
+  return (
+    [...repositories.entries()].sort(
+      ([, first], [, second]) =>
+        second.count - first.count ||
+        second.latestTimestamp - first.latestTimestamp,
+    )[0]?.[0] || null
+  );
+}
+
 function ProjectCard({ project, decorative = false }) {
+  const { t } = useTranslation();
+
   return (
     <a
       href={project.url}
@@ -26,7 +60,11 @@ function ProjectCard({ project, decorative = false }) {
       rel="noopener noreferrer"
       aria-hidden={decorative || undefined}
       tabIndex={decorative ? -1 : undefined}
-      className="group flex-shrink-0 w-72 rounded-xl bg-zinc-900/40 border border-zinc-800/70 p-4 hover:border-zinc-700 hover:bg-zinc-900/60 transition-all duration-200 focus-visible:border-zinc-500"
+      className={`group flex-shrink-0 w-72 rounded-xl border p-4 transition-all duration-200 hover:border-zinc-700 hover:bg-zinc-900/60 focus-visible:border-zinc-500 ${
+        project.isNowBuilding
+          ? "border-emerald-500/60 bg-emerald-950/20"
+          : "border-zinc-800/70 bg-zinc-900/40"
+      }`}
     >
       <div className="flex items-center gap-3 mb-2">
         <img
@@ -42,9 +80,16 @@ function ProjectCard({ project, decorative = false }) {
           }}
         />
         <div className="min-w-0">
-          <h3 className="text-white font-medium text-sm truncate group-hover:text-violet-300 transition-colors">
-            {project.title}
-          </h3>
+          <div className="flex min-w-0 items-center gap-2">
+            <h3 className="truncate text-sm font-medium text-white transition-colors group-hover:text-violet-300">
+              {project.title}
+            </h3>
+            {project.isNowBuilding && (
+              <span className="flex-shrink-0 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide text-emerald-300">
+                {t("nowBuilding")}
+              </span>
+            )}
+          </div>
           {project.language && (
             <span className="flex items-center gap-1.5 text-[11px] text-zinc-500 font-mono">
               <span
@@ -93,12 +138,18 @@ function ProjectCard({ project, decorative = false }) {
 }
 
 function ProjectListItem({ project }) {
+  const { t } = useTranslation();
+
   return (
     <a
       href={project.url}
       target="_blank"
       rel="noopener noreferrer"
-      className="group block p-4 rounded-xl bg-zinc-900/30 border border-zinc-800/60 hover:border-zinc-700/80 hover:bg-zinc-900/50 transition-all duration-200"
+      className={`group block rounded-xl border p-4 transition-all duration-200 hover:border-zinc-700/80 hover:bg-zinc-900/50 ${
+        project.isNowBuilding
+          ? "border-emerald-500/60 bg-emerald-950/20"
+          : "border-zinc-800/60 bg-zinc-900/30"
+      }`}
     >
       <div className="flex items-start justify-between gap-3 mb-2">
         <div className="flex items-center gap-3 min-w-0">
@@ -116,9 +167,14 @@ function ProjectListItem({ project }) {
           />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h3 className="text-white font-medium text-sm truncate group-hover:text-violet-300 transition-colors">
+              <h3 className="truncate text-sm font-medium text-white transition-colors group-hover:text-violet-300">
                 {project.title}
               </h3>
+              {project.isNowBuilding && (
+                <span className="flex-shrink-0 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide text-emerald-300">
+                  {t("nowBuilding")}
+                </span>
+              )}
             </div>
             {project.language && (
               <span className="flex items-center gap-1.5 text-[11px] text-zinc-500 font-mono">
@@ -197,7 +253,7 @@ function MarqueeRow({ items, direction }) {
   );
 }
 
-export default function ProjectsSection() {
+export default function ProjectsSection({ commits }) {
   const { t } = useTranslation();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -238,9 +294,27 @@ export default function ProjectsSection() {
     } catch {}
   };
 
-  const mid = Math.ceil(projects.length / 2);
-  const row1 = projects.slice(0, mid);
-  const row2 = projects.slice(mid);
+  const projectRepositories = new Set(
+    projects
+      .filter((project) => project.source === "github")
+      .map((project) => `${project.owner}/${project.title}`.toLowerCase()),
+  );
+  const activeRepository = getMostActiveRepository(
+    commits.filter(
+      (commit) =>
+        typeof commit.repoFullName === "string" &&
+        projectRepositories.has(commit.repoFullName.toLowerCase()),
+    ),
+  )?.toLowerCase();
+  const displayProjects = projects.map((project) => ({
+    ...project,
+    isNowBuilding:
+      project.source === "github" &&
+      `${project.owner}/${project.title}`.toLowerCase() === activeRepository,
+  }));
+  const mid = Math.ceil(displayProjects.length / 2);
+  const row1 = displayProjects.slice(0, mid);
+  const row2 = displayProjects.slice(mid);
 
   const totalStars = projects.reduce((sum, p) => sum + (p.stars || 0), 0);
   const totalDownloads = projects.reduce(
@@ -370,7 +444,7 @@ export default function ProjectsSection() {
                   transition={{ duration: 0.25 }}
                   className="grid grid-cols-1 md:grid-cols-2 gap-3"
                 >
-                  {projects.map((project) => (
+                  {displayProjects.map((project) => (
                     <ProjectListItem key={project.title} project={project} />
                   ))}
                 </motion.div>

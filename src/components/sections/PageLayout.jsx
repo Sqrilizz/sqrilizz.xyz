@@ -8,10 +8,12 @@ import ContactSection from "./ContactSection";
 import Footer from "./Footer";
 import Snowfall from "../ui/Snowfall";
 import { useSeason } from "../../context/SeasonContext";
+import { useGitHubCommits } from "../../hooks/useGitHubCommits";
 
 export default function PageLayout() {
   const { t } = useTranslation();
   const { isSeason } = useSeason();
+  const commits = useGitHubCommits();
 
   return (
     <div
@@ -26,9 +28,9 @@ export default function PageLayout() {
       {isSeason && <Snowfall />}
 
       <main id="main-content" tabIndex={-1} className="relative z-10 outline-none">
-        <HeroSection />
+        <HeroSection commits={commits} />
         <AboutSection />
-        <ProjectsSection />
+        <ProjectsSection commits={commits} />
         <SetupSection />
         <GuestbookSection />
         <ContactSection />

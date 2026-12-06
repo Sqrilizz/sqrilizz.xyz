@@ -74,7 +74,7 @@ function useTypingEffect(
   return display;
 }
 
-export default function HeroSection() {
+export default function HeroSection({ commits }) {
   const { t } = useTranslation();
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const roles = useMemo(() => {
@@ -259,7 +259,7 @@ export default function HeroSection() {
           </div>
 
           <div className="w-full pt-1">
-            <GitHubGraph />
+            <GitHubGraph commits={commits} />
           </div>
         </motion.div>
       </div>

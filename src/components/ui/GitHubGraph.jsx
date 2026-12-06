@@ -4,29 +4,6 @@ import { useTranslation } from "react-i18next";
 
 const USERNAME = "Sqrilizz";
 const ROWS = 7;
-const CACHE_COMMITS_KEY = "github_recent_commits_v7";
-const CACHE_TTL_MS = 60 * 60 * 1000;
-
-function getCachedCommits() {
-  try {
-    const raw = localStorage.getItem(CACHE_COMMITS_KEY);
-    if (!raw) return null;
-    const { timestamp, data } = JSON.parse(raw);
-    if (Date.now() - timestamp > CACHE_TTL_MS) return null;
-    return data;
-  } catch {
-    return null;
-  }
-}
-
-function setCachedCommits(data) {
-  try {
-    localStorage.setItem(
-      CACHE_COMMITS_KEY,
-      JSON.stringify({ timestamp: Date.now(), data }),
-    );
-  } catch {}
-}
 
 function timeAgo(dateStr, locale) {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -43,7 +20,7 @@ function timeAgo(dateStr, locale) {
   return formatter.format(-Math.floor(hours / 24), "day");
 }
 
-export default function GitHubGraph() {
+export default function GitHubGraph({ commits }) {
   const { t, i18n } = useTranslation();
   const reduceMotion = useReducedMotion();
   const [weeks, setWeeks] = useState([]);
@@ -52,7 +29,6 @@ export default function GitHubGraph() {
   const [totalContributions, setTotalContributions] = useState(0);
   const [weekContributions, setWeekContributions] = useState(0);
   const [topRepo, setTopRepo] = useState(null);
-  const [commits, setCommits] = useState([]);
   const [tooltip, setTooltip] = useState(null);
   const snakeIntervalRef = useRef(null);
   const snakeTimeoutRef = useRef(null);
@@ -100,75 +76,6 @@ export default function GitHubGraph() {
         if (Array.isArray(repos) && repos.length > 0) setTopRepo(repos[0]);
       })
       .catch(() => {});
-
-    const cached = getCachedCommits();
-    if (cached && Array.isArray(cached) && cached.length > 0) {
-      setCommits(cached);
-    } else {
-      fetch(`https://api.github.com/users/${USERNAME}/events/public?per_page=30`)
-        .then((r) => {
-          if (!r.ok) throw new Error("Events API error");
-          return r.json();
-        })
-        .then((events) => {
-          if (!Array.isArray(events)) return;
-          const pushRepos = [
-            ...new Set(
-              events
-                .filter((e) => e.type === "PushEvent")
-                .map((e) => e.repo?.name)
-                .filter(Boolean),
-            ),
-          ].slice(0, 4);
-
-          if (pushRepos.length === 0) return;
-
-          Promise.all(
-            pushRepos.map((repoFullName) =>
-              fetch(
-                `https://api.github.com/repos/${repoFullName}/commits?author=${encodeURIComponent(USERNAME)}&per_page=3`,
-              )
-                .then((r) => {
-                  if (!r.ok) throw new Error("Commits API error");
-                  return r.json();
-                })
-                .then((list) =>
-                  (Array.isArray(list) ? list : [])
-                    .filter(
-                      (commit) =>
-                        commit.author?.login?.toLowerCase() ===
-                        USERNAME.toLowerCase(),
-                    )
-                    .map((commit) => ({
-                      repo: repoFullName.split("/")[1] || repoFullName,
-                      message:
-                        (commit.commit?.message || "").split("\n")[0] ||
-                        "update",
-                      date:
-                        commit.commit?.author?.date ||
-                        commit.commit?.committer?.date,
-                      url:
-                        commit.html_url ||
-                        `https://github.com/${repoFullName}/commit/${commit.sha}`,
-                    })),
-                )
-                .catch(() => []),
-            ),
-          ).then((results) => {
-            const all = results
-              .flat()
-              .filter((c) => c && c.message && c.date)
-              .sort((a, b) => new Date(b.date) - new Date(a.date));
-
-            if (all.length > 0) {
-              const sliced = all.slice(0, 6);
-              setCommits(sliced);
-              setCachedCommits(sliced);
-            }
-          });
-        })
-        .catch(() => {});
-    }
 
     return () => stopSnake();
   }, []);
