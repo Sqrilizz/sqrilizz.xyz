@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { FaDiscord } from "react-icons/fa";
+import { SiDiscord } from "react-icons/si";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -183,8 +183,8 @@ export default function DiscordPresence() {
     return (
       <div className="rounded-xl border border-zinc-800/70 bg-zinc-900/40 p-3.5">
         <div className="flex items-center gap-3">
-          <FaDiscord className="text-zinc-500" size={18} aria-hidden="true" />
-          <span className="flex-1 text-sm text-zinc-500">
+          <SiDiscord className="text-zinc-500" size={18} aria-hidden="true" />
+          <span className="flex-1 text-sm text-zinc-400">
             {t("nothingPlaying")}
           </span>
           {statusDot}
@@ -231,11 +231,11 @@ export default function DiscordPresence() {
             <p className="truncate text-sm font-medium text-white">
               {spotify.song}
             </p>
-            <p className="truncate text-xs text-zinc-500">
+            <p className="truncate text-xs text-zinc-400">
               {spotify.artist}
             </p>
             {spotifyElapsed && (
-              <p className="mt-0.5 font-mono text-[10px] text-zinc-600">
+              <p className="mt-0.5 font-mono text-[11px] text-zinc-400">
                 {spotifyElapsed} {t("elapsed")}
               </p>
             )}
@@ -264,7 +264,7 @@ export default function DiscordPresence() {
           />
         ) : (
           <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-zinc-800">
-            <FaDiscord className="text-zinc-500" size={20} aria-hidden="true" />
+            <SiDiscord className="text-zinc-500" size={20} aria-hidden="true" />
           </div>
         )}
         <div className="min-w-0">
@@ -272,15 +272,15 @@ export default function DiscordPresence() {
             {activity.name}
           </p>
           {activity.details && (
-            <p className="truncate text-xs text-zinc-500">
+            <p className="truncate text-xs text-zinc-400">
               {activity.details}
             </p>
           )}
           {activity.state && (
-            <p className="truncate text-xs text-zinc-500">{activity.state}</p>
+            <p className="truncate text-xs text-zinc-400">{activity.state}</p>
           )}
           {activityElapsed && (
-            <p className="mt-0.5 font-mono text-[10px] text-zinc-600">
+            <p className="mt-0.5 font-mono text-[11px] text-zinc-400">
               {activityElapsed} {t("elapsed")}
             </p>
           )}

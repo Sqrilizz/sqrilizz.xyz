@@ -6,7 +6,7 @@ Tracks unique visitors using Vercel KV (Redis).
 
 - Counts unique IPs per 24 hours
 - Uses Redis to store visitor data
-- Edge function for fast response
+- Serverless function (`api/visitor.js`)
 
 ## Setup
 

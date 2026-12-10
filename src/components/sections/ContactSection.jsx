@@ -1,8 +1,10 @@
 import { motion } from "framer-motion";
-import { FaTelegram, FaEnvelope, FaDiscord } from "react-icons/fa";
+import { Mail } from "lucide-react";
+import { SiDiscord, SiTelegram } from "react-icons/si";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { copyText } from "../../utils/clipboard";
+import { CONTACT_EMAIL } from "../../config/contact";
 
 export default function ContactSection() {
   const { t } = useTranslation();
@@ -23,19 +25,19 @@ export default function ContactSection() {
 
   const contacts = [
     {
-      icon: FaTelegram,
+      icon: SiTelegram,
       label: "Telegram",
       value: "@sqrilizz",
       href: "https://t.me/sqrilizz",
     },
     {
-      icon: FaEnvelope,
+      icon: Mail,
       label: "Email",
-      value: "contact@sqrlizz.xyz",
-      href: "mailto:contact@sqrlizz.xyz",
+      value: CONTACT_EMAIL,
+      href: `mailto:${CONTACT_EMAIL}`,
     },
     {
-      icon: FaDiscord,
+      icon: SiDiscord,
       label: "Discord",
       value: "sqrilizz",
       onClick: handleDiscordClick,
@@ -63,10 +65,10 @@ export default function ContactSection() {
   }, []);
 
   return (
-    <section id="contact" className="py-24 px-4 sm:px-6">
+    <section id="contact" className="py-20 px-6">
       <div className="mx-auto max-w-3xl">
         <motion.h2
-          className="mb-10 text-2xl font-semibold text-white"
+          className="mb-8 text-2xl font-semibold text-white"
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
@@ -123,7 +125,7 @@ export default function ContactSection() {
                 />
                 <div className="min-w-0">
                   <div
-                    className={`text-[11px] uppercase tracking-wider transition-colors ${
+                    className={`font-mono text-[11px] uppercase tracking-[0.12em] transition-colors ${
                       contact.isCopied
                         ? "font-semibold text-emerald-400"
                         : contact.isError
@@ -137,7 +139,7 @@ export default function ContactSection() {
                         ? t("copyFailed")
                         : contact.label}
                   </div>
-                  <div className="truncate text-sm text-zinc-300">
+                  <div className="truncate font-mono text-[13px] text-zinc-300">
                     {contact.value}
                   </div>
                 </div>
@@ -156,7 +158,7 @@ export default function ContactSection() {
 
         {visitorCount !== null && visitorCount > 0 && (
           <motion.p
-            className="mt-10 text-sm text-zinc-600"
+            className="mt-10 text-sm text-zinc-500"
             initial={{ opacity: 0 }}
             whileInView={{ opacity: 1 }}
             viewport={{ once: true }}

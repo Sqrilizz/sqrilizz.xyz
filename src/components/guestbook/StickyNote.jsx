@@ -1,12 +1,7 @@
 import { useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
-import {
-  FaHeart,
-  FaPencilAlt,
-  FaRegHeart,
-  FaTrash,
-} from "react-icons/fa";
+import { Heart, Pencil, Trash2 } from "lucide-react";
 import { formatRelativeTime } from "./utils";
 
 export default function StickyNote({
@@ -117,7 +112,7 @@ export default function StickyNote({
             aria-label={t("guestbookEditAria")}
             className="flex h-6 w-6 cursor-pointer items-center justify-center rounded bg-black/10 text-black/70 transition-colors hover:bg-black/20 hover:text-black"
           >
-            <FaPencilAlt size={9} />
+            <Pencil size={10} />
           </button>
           <button
             type="button"
@@ -129,7 +124,7 @@ export default function StickyNote({
             aria-label={t("guestbookDeleteAria")}
             className="flex h-6 w-6 cursor-pointer items-center justify-center rounded bg-black/10 text-black/70 transition-colors hover:bg-rose-500 hover:text-white"
           >
-            <FaTrash size={9} />
+            <Trash2 size={10} />
           </button>
         </div>
       )}
@@ -142,7 +137,7 @@ export default function StickyNote({
         {note.text}
       </p>
 
-      <div className="flex items-center justify-between gap-2 border-t border-black/10 pt-1.5 text-[10px]">
+      <div className="flex items-center justify-between gap-2 border-t border-black/10 pt-1.5 text-[11px]">
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
@@ -169,17 +164,17 @@ export default function StickyNote({
               className="inline-flex"
             >
               {isLiked ? (
-                <FaHeart size={10} className="text-rose-600" />
+                <Heart size={11} className="text-rose-500" fill="currentColor" />
               ) : (
-                <FaRegHeart size={10} />
+                <Heart size={11} />
               )}
             </motion.span>
-            <span className="font-mono text-[10px]">{note.likes || 0}</span>
+            <span className="font-mono text-[11px]">{note.likes || 0}</span>
           </button>
           <span className="truncate font-semibold">{note.name}</span>
           {note.editedAt && (
             <span
-              className="shrink-0 font-mono text-[9px] opacity-60"
+              className="shrink-0 font-mono text-[10px] opacity-60"
               title={new Date(note.editedAt).toLocaleString(locale)}
             >
               · {t("guestbookEdited")}

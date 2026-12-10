@@ -1,8 +1,15 @@
 import { useCallback, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { FaGithub, FaStar, FaDownload, FaCode, FaCube } from "react-icons/fa";
-import { SiModrinth } from "react-icons/si";
-import { LayoutList, Rows3, ExternalLink } from "lucide-react";
+import { SiGithub, SiModrinth } from "react-icons/si";
+import {
+  Box,
+  Code,
+  Download,
+  ExternalLink,
+  LayoutList,
+  Rows3,
+  Star,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { fetchAllProjects, formatNumber } from "../../config/projects";
 
@@ -60,7 +67,7 @@ function ProjectCard({ project, decorative = false }) {
       rel="noopener noreferrer"
       aria-hidden={decorative || undefined}
       tabIndex={decorative ? -1 : undefined}
-      className={`group flex-shrink-0 w-72 rounded-xl border p-4 transition-all duration-200 hover:border-zinc-700 hover:bg-zinc-900/60 focus-visible:border-zinc-500 ${
+      className={`group flex-shrink-0 w-72 rounded-xl border p-4 transition-colors duration-200 hover:border-zinc-700 hover:bg-zinc-900/60 focus-visible:border-zinc-500 ${
         project.isNowBuilding
           ? "border-emerald-500/60 bg-emerald-950/20"
           : "border-zinc-800/70 bg-zinc-900/40"
@@ -81,17 +88,17 @@ function ProjectCard({ project, decorative = false }) {
         />
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
-            <h3 className="truncate text-sm font-medium text-white transition-colors group-hover:text-violet-300">
+            <h3 className="truncate text-sm font-medium text-zinc-100 transition-colors group-hover:text-white">
               {project.title}
             </h3>
             {project.isNowBuilding && (
-              <span className="flex-shrink-0 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide text-emerald-300">
+              <span className="flex-shrink-0 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wide text-emerald-300">
                 {t("nowBuilding")}
               </span>
             )}
           </div>
           {project.language && (
-            <span className="flex items-center gap-1.5 text-[11px] text-zinc-500 font-mono">
+            <span className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-mono">
               <span
                 className="w-1.5 h-1.5 rounded-full"
                 style={{
@@ -103,24 +110,24 @@ function ProjectCard({ project, decorative = false }) {
           )}
         </div>
       </div>
-      <p className="text-zinc-400 text-xs leading-relaxed line-clamp-2 mb-3">
+      <p className="text-zinc-400 text-[13px] leading-relaxed line-clamp-2 mb-3">
         {project.description}
       </p>
-      <div className="flex items-center gap-3 text-xs text-zinc-500 font-mono">
+      <div className="flex items-center gap-3 text-xs text-zinc-400 font-mono">
         {project.stars > 0 && (
           <span className="flex items-center gap-1">
-            <FaStar size={10} className="text-amber-400/80" />{" "}
+            <Star size={10} className="text-amber-400/80" />{" "}
             {formatNumber(project.stars)}
           </span>
         )}
         {project.downloads > 0 && (
           <span className="flex items-center gap-1">
-            <FaDownload size={9} /> {formatNumber(project.downloads)}
+            <Download size={9} /> {formatNumber(project.downloads)}
           </span>
         )}
         <div className="flex items-center gap-1.5 ml-auto">
           {project.source === "github" && (
-            <FaGithub
+            <SiGithub
               className="text-zinc-600 group-hover:text-zinc-400 transition-colors"
               size={13}
             />
@@ -145,7 +152,7 @@ function ProjectListItem({ project }) {
       href={project.url}
       target="_blank"
       rel="noopener noreferrer"
-      className={`group block rounded-xl border p-4 transition-all duration-200 hover:border-zinc-700/80 hover:bg-zinc-900/50 ${
+      className={`group block rounded-xl border p-4 transition-colors duration-200 hover:border-zinc-700/80 hover:bg-zinc-900/50 ${
         project.isNowBuilding
           ? "border-emerald-500/60 bg-emerald-950/20"
           : "border-zinc-800/60 bg-zinc-900/30"
@@ -167,17 +174,17 @@ function ProjectListItem({ project }) {
           />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h3 className="truncate text-sm font-medium text-white transition-colors group-hover:text-violet-300">
+              <h3 className="truncate text-sm font-medium text-zinc-100 transition-colors group-hover:text-white">
                 {project.title}
               </h3>
               {project.isNowBuilding && (
-                <span className="flex-shrink-0 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide text-emerald-300">
+                <span className="flex-shrink-0 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wide text-emerald-300">
                   {t("nowBuilding")}
                 </span>
               )}
             </div>
             {project.language && (
-              <span className="flex items-center gap-1.5 text-[11px] text-zinc-500 font-mono">
+              <span className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-mono">
                 <span
                   className="w-1.5 h-1.5 rounded-full"
                   style={{
@@ -195,27 +202,27 @@ function ProjectListItem({ project }) {
         />
       </div>
 
-      <p className="text-zinc-400 text-xs leading-relaxed line-clamp-2 mb-3">
+      <p className="text-zinc-400 text-[13px] leading-relaxed line-clamp-2 mb-3">
         {project.description}
       </p>
 
-      <div className="flex items-center justify-between gap-3 pt-2 border-t border-zinc-800/40 text-xs text-zinc-500 font-mono">
+      <div className="flex items-center justify-between gap-3 pt-2 border-t border-zinc-800/40 text-xs text-zinc-400 font-mono">
         <div className="flex items-center gap-3">
           {project.stars > 0 && (
             <span className="flex items-center gap-1">
-              <FaStar size={10} className="text-amber-400/80" />{" "}
+              <Star size={10} className="text-amber-400/80" />{" "}
               {formatNumber(project.stars)}
             </span>
           )}
           {project.downloads > 0 && (
             <span className="flex items-center gap-1">
-              <FaDownload size={9} /> {formatNumber(project.downloads)}
+              <Download size={9} /> {formatNumber(project.downloads)}
             </span>
           )}
         </div>
         <div className="flex items-center gap-2">
           {project.source === "github" && (
-            <FaGithub
+            <SiGithub
               className="text-zinc-600 group-hover:text-zinc-400 transition-colors"
               size={13}
             />
@@ -258,14 +265,14 @@ export default function ProjectsSection({ commits }) {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [query, setQuery] = useState("");
+  const [language, setLanguage] = useState("all");
   const [viewMode, setViewMode] = useState(() => {
     try {
       const stored = localStorage.getItem("projects_view_mode");
       if (stored === "carousel" || stored === "list") return stored;
     } catch {}
-    return window.matchMedia("(min-width: 768px)").matches
-      ? "carousel"
-      : "list";
+    return "list";
   });
 
   const loadProjects = useCallback(async () => {
@@ -312,9 +319,47 @@ export default function ProjectsSection({ commits }) {
       project.source === "github" &&
       `${project.owner}/${project.title}`.toLowerCase() === activeRepository,
   }));
-  const mid = Math.ceil(displayProjects.length / 2);
-  const row1 = displayProjects.slice(0, mid);
-  const row2 = displayProjects.slice(mid);
+  const search = query.trim().toLowerCase();
+  const matchesFilters = (project) => {
+    if (language !== "all" && project.language !== language) return false;
+    if (!search) return true;
+    const haystack = [
+      project.title,
+      project.description,
+      project.language,
+      ...(project.topics || []),
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(search);
+  };
+
+  const visibleProjects = displayProjects.filter(matchesFilters);
+
+  const languages = [...new Set(projects.map((p) => p.language).filter(Boolean))]
+    .map((name) => ({
+      name,
+      count: projects.filter((p) => p.language === name).length,
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6)
+    .map((entry) => entry.name);
+
+  const showcase = [...displayProjects]
+    .sort((a, b) => {
+      const score = (project) =>
+        (project.isNowBuilding ? 1_000_000 : 0) +
+        (project.stars || 0) * 100 +
+        (project.downloads || 0) / 100 +
+        new Date(project.updatedAt || 0).getTime() / 1e10;
+      return score(b) - score(a);
+    })
+    .slice(0, 12);
+
+  const mid = Math.ceil(showcase.length / 2);
+  const row1 = showcase.slice(0, mid);
+  const row2 = showcase.slice(mid);
 
   const totalStars = projects.reduce((sum, p) => sum + (p.stars || 0), 0);
   const totalDownloads = projects.reduce(
@@ -323,11 +368,11 @@ export default function ProjectsSection({ commits }) {
   );
 
   const stats = [
-    { icon: FaCode, label: t("repos"), value: projects.length },
-    { icon: FaStar, label: t("stars"), value: totalStars },
-    { icon: FaDownload, label: t("downloads"), value: totalDownloads },
+    { icon: Code, label: t("repos"), value: projects.length },
+    { icon: Star, label: t("stars"), value: totalStars },
+    { icon: Download, label: t("downloads"), value: totalDownloads },
     {
-      icon: FaCube,
+      icon: Box,
       label: t("languages"),
       value: [...new Set(projects.map((p) => p.language).filter(Boolean))]
         .length,
@@ -335,7 +380,7 @@ export default function ProjectsSection({ commits }) {
   ];
 
   return (
-    <section id="projects" className="py-24 px-6">
+    <section id="projects" className="py-20 px-6">
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center justify-between mb-8">
           <motion.h2
@@ -397,7 +442,7 @@ export default function ProjectsSection({ commits }) {
             </button>
           </div>
         ) : projects.length === 0 ? (
-          <p className="text-sm text-zinc-500">{t("noProjectsMatch")}</p>
+          <p className="text-sm text-zinc-400">{t("noProjectsMatch")}</p>
         ) : (
           <>
             <motion.div
@@ -414,14 +459,48 @@ export default function ProjectsSection({ commits }) {
                 >
                   <s.icon className="text-zinc-600" size={14} />
                   <div>
-                    <p className="text-white text-lg font-semibold leading-tight">
+                    <p className="text-white text-lg font-semibold leading-tight tabular-nums">
                       {formatNumber(s.value)}
                     </p>
-                    <p className="text-zinc-500 text-[11px]">{s.label}</p>
+                    <p className="text-zinc-400 text-[11px]">{s.label}</p>
                   </div>
                 </div>
               ))}
             </motion.div>
+
+            {viewMode === "list" && (
+              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t("projectsSearch")}
+                  aria-label={t("projectsSearch")}
+                  className="h-10 w-full rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 font-mono text-xs text-zinc-200 placeholder:text-zinc-500 transition-colors focus:border-zinc-600 focus:outline-none sm:max-w-[220px]"
+                />
+
+                <div className="flex flex-wrap gap-1.5">
+                  {["all", ...languages].map((item) => {
+                    const active = language === item;
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => setLanguage(item)}
+                        aria-pressed={active}
+                        className={`cursor-pointer rounded-md border px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                          active
+                            ? "border-zinc-600 bg-zinc-800 text-zinc-100"
+                            : "border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                        }`}
+                      >
+                        {item === "all" ? t("projectsFilterAll") : item}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <AnimatePresence mode="wait">
               {viewMode === "carousel" ? (
@@ -444,9 +523,26 @@ export default function ProjectsSection({ commits }) {
                   transition={{ duration: 0.25 }}
                   className="grid grid-cols-1 md:grid-cols-2 gap-3"
                 >
-                  {displayProjects.map((project) => (
+                  {visibleProjects.map((project) => (
                     <ProjectListItem key={project.title} project={project} />
                   ))}
+                  {visibleProjects.length === 0 && (
+                    <div className="md:col-span-2 rounded-xl border border-zinc-800/70 bg-zinc-900/40 px-4 py-6 text-center">
+                      <p className="text-sm text-zinc-400">
+                        {t("noProjectsMatch")}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuery("");
+                          setLanguage("all");
+                        }}
+                        className="mt-3 cursor-pointer rounded-lg border border-zinc-700 px-3 py-1.5 font-mono text-[11px] text-zinc-200 transition-colors hover:bg-zinc-800"
+                      >
+                        {t("projectsClearFilters")}
+                      </button>
+                    </div>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>

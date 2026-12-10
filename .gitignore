@@ -7,13 +7,12 @@ yarn-error.log*
 # Build outputs
 dist/
 build/
+.cache/
+public/play/game/
 
 # Environment variables
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
 
 # IDE
 .vscode/
@@ -26,8 +25,7 @@ Thumbs.db
 # Logs
 *.log
 .vercel
-.env.production
-
 .fuse_hidden*
+
+# Local tooling
 skills/
-.env*

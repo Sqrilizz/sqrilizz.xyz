@@ -255,7 +255,7 @@ export default function GitHubGraph({ commits }) {
                         prev ? { ...prev, x: e.clientX, y: e.clientY } : null,
                       )
                     }
-                    className={`w-[14px] h-[14px] rounded-[2px] transition-all duration-150 cursor-pointer ${
+                    className={`w-[14px] h-[14px] rounded-[2px] transition-colors duration-150 cursor-pointer ${
                       isSnake
                         ? isHead
                           ? "bg-white scale-125"

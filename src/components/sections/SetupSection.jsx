@@ -20,15 +20,15 @@ import {
   SiKotlin,
   SiVite,
   SiNvidia,
+  SiOpenjdk,
 } from "react-icons/si";
 import {
-  FaJava,
-  FaLaptop,
-  FaMicrochip,
-  FaMemory,
-  FaHdd,
-  FaTabletAlt,
-} from "react-icons/fa";
+  Cpu,
+  HardDrive,
+  Laptop,
+  MemoryStick,
+  Tablet,
+} from "lucide-react";
 
 function HeliumIcon({ size = 14, className = "" }) {
   return (
@@ -49,17 +49,17 @@ function HeliumIcon({ size = 14, className = "" }) {
 
 const hardware = [
   {
-    icon: FaLaptop,
+    icon: Laptop,
     name: "ASUS TUF Gaming",
     tag: "laptop",
     href: "https://www.asus.com/uk/laptops/for-gaming/tuf-gaming/2021-asus-tuf-gaming-f15/",
   },
-  { icon: FaMicrochip, name: "i5-11400H", tag: "cpu" },
+  { icon: Cpu, name: "i5-11400H", tag: "cpu" },
   { icon: SiNvidia, name: "RTX 3050", tag: "gpu" },
-  { icon: FaMemory, name: "16 GB DDR4", tag: "ram" },
-  { icon: FaHdd, name: "NVMe SSD", tag: "storage" },
+  { icon: MemoryStick, name: "16 GB DDR4", tag: "ram" },
+  { icon: HardDrive, name: "NVMe SSD", tag: "storage" },
   {
-    icon: FaTabletAlt,
+    icon: Tablet,
     name: "Kindle 10th Gen",
     tag: "chroot",
     href: "https://github.com/sqrilizz/kindle-linux-chroot",
@@ -114,7 +114,7 @@ const languages = [
   { icon: SiTypescript, name: "TypeScript", tag: "typed" },
   { icon: SiReact, name: "React", tag: "ui" },
   { icon: SiPython, name: "Python", tag: "scripts" },
-  { icon: FaJava, name: "Java", tag: "backend" },
+  { icon: SiOpenjdk, name: "Java", tag: "backend" },
   { icon: SiKotlin, name: "Kotlin", tag: "android" },
   { icon: SiJavascript, name: "JavaScript", tag: "web" },
   { icon: SiNodedotjs, name: "Node.js", tag: "runtime" },
@@ -156,7 +156,7 @@ export default function SetupSection() {
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.4, delay: ci * 0.06 }}
             >
-              <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-3">
+              <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-3">
                 {cat.title}
               </p>
               <div className="space-y-1.5">
@@ -175,7 +175,7 @@ export default function SetupSection() {
                       {...linkProps}
                       className={`group flex min-h-11 items-center justify-between rounded-lg border border-zinc-800/50 bg-zinc-900/40 px-3 py-2.5 ${
                         item.href
-                          ? "hover:border-zinc-700 hover:bg-zinc-900/70 transition-all cursor-pointer"
+                          ? "hover:border-zinc-700 hover:bg-zinc-900/70 transition-colors cursor-pointer"
                           : "hover:border-zinc-800/80 transition-colors"
                       }`}
                     >
@@ -189,7 +189,7 @@ export default function SetupSection() {
                         </span>
                       </div>
                       {item.tag && (
-                        <span className="ml-2 flex-shrink-0 font-mono text-[10px] text-zinc-500 transition-colors group-hover:text-zinc-300">
+                        <span className="ml-2 flex-shrink-0 font-mono text-[11px] text-zinc-500 transition-colors group-hover:text-zinc-300">
                           {item.tag}
                         </span>
                       )}

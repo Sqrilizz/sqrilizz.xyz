@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { FaTimes } from "react-icons/fa";
+import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NOTE_COLORS, getTheme } from "./utils";
 
@@ -143,7 +143,7 @@ export default function NoteComposer({
                   {editing ? t("guestbookEditTitle") : t("guestbookNewTitle")}
                 </h3>
                 {editing && (
-                  <p className="mt-0.5 truncate text-[11px] text-zinc-500">
+                  <p className="mt-0.5 truncate text-[11px] text-zinc-400">
                     {editing.name}: {editing.text}
                   </p>
                 )}
@@ -154,7 +154,7 @@ export default function NoteComposer({
                 aria-label={t("guestbookCancel")}
                 className="cursor-pointer rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-white"
               >
-                <FaTimes size={13} />
+                <X size={13} />
               </button>
             </div>
 
@@ -255,10 +255,10 @@ export default function NoteComposer({
                     className="w-full resize-none rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-600 transition-colors focus:border-amber-300/40 focus:outline-none"
                   />
                   <span
-                    className={`absolute bottom-2 right-2.5 font-mono text-[10px] ${
+                    className={`absolute bottom-2 right-2.5 font-mono text-[11px] ${
                       text.length > MAX_LENGTH - 20
                         ? "text-amber-300/80"
-                        : "text-zinc-600"
+                        : "text-zinc-400"
                     }`}
                   >
                     {text.length}/{MAX_LENGTH}
@@ -269,13 +269,13 @@ export default function NoteComposer({
               <div
                 className={`rounded-lg border p-2.5 ${theme.bg} ${theme.border} ${theme.text}`}
               >
-                <p className="mb-1 text-[10px] font-mono uppercase tracking-wider opacity-50">
+                <p className="mb-1 text-[11px] font-mono uppercase tracking-wider opacity-50">
                   {editing ? t("guestbookEditTitle") : t("guestbookNewTitle")}
                 </p>
                 <p className="line-clamp-2 min-h-[1.5rem] whitespace-pre-line break-words text-xs leading-snug">
                   {text.trim() || t("guestbookMessagePlaceholder")}
                 </p>
-                <div className="mt-1 text-right text-[9px] font-mono opacity-50">
+                <div className="mt-1 text-right text-[10px] font-mono opacity-50">
                   {name.trim() || t("guestbookNamePlaceholder")}
                 </div>
               </div>
@@ -301,7 +301,7 @@ export default function NoteComposer({
                 <button
                   type="submit"
                   disabled={submitting || !text.trim() || !name.trim()}
-                  className="cursor-pointer rounded-lg bg-zinc-100 px-4 py-1.5 text-xs font-medium text-zinc-950 transition-all hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+                  className="cursor-pointer rounded-lg bg-zinc-100 px-4 py-1.5 text-xs font-medium text-zinc-950 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {submitting
                     ? t("guestbookSaving")

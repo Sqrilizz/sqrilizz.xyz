@@ -14,13 +14,13 @@ export default function Footer() {
   return (
     <footer className="border-t border-zinc-900 py-8 px-6">
       <div className="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-3">
-        <span className="text-sm text-zinc-500">
+        <span className="text-sm text-zinc-400">
           sqrilizz · {new Date().getFullYear()}
         </span>
 
         <div className="flex items-center gap-3">
           {isSeason && (
-            <span className="text-[11px] font-mono text-amber-300/55">
+            <span className="text-[11px] font-mono text-amber-300/85">
               {isJanuary
                 ? t("happyNewYear")
                 : t("newYearIn", { days })}
@@ -35,15 +35,25 @@ export default function Footer() {
               isSeason ? t("seasonToggleOff") : t("seasonToggleOn")
             }
             title={isSeason ? t("seasonToggleOff") : t("seasonToggleOn")}
-            className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border transition-all duration-200 cursor-pointer ${
+            className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border transition-colors duration-200 cursor-pointer ${
               isSeason
                 ? "border-amber-300/30 bg-amber-300/10 text-amber-300 hover:bg-amber-300/20"
                 : "border-zinc-800 text-zinc-600 hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-300"
             }`}
           >
-            <Snowflake size={12} />
+            <Snowflake size={14} />
           </button>
         </div>
+      </div>
+
+      <div className="mx-auto mt-10 flex max-w-3xl justify-center">
+        <img
+          src="/sqrilizz-signature.svg"
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          className="h-auto w-[230px] max-w-[65%] opacity-50 transition-opacity duration-300 hover:opacity-90"
+        />
       </div>
     </footer>
   );

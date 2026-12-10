@@ -43,8 +43,31 @@ function localApiPlugin() {
   };
 }
 
+function playDirectoryPlugin() {
+  return {
+    name: "play-directory-index",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.url === "/play" || req.url === "/play/game") {
+          res.statusCode = 301;
+          res.setHeader(
+            "Location",
+            req.url === "/play" ? "/play/" : "/play/game/",
+          );
+          res.end();
+          return;
+        }
+        if (req.url === "/play/" || req.url === "/play/game/") {
+          req.url = `${req.url}index.html`;
+        }
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), localApiPlugin()],
+  plugins: [react(), localApiPlugin(), playDirectoryPlugin()],
   build: {
     sourcemap: true,
   },

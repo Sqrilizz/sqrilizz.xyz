@@ -1,9 +1,15 @@
 import { motion } from "framer-motion";
-import { FaGithub, FaTelegram, FaDiscord, FaGlobe } from "react-icons/fa";
-import { SiModrinth } from "react-icons/si";
+import { ChevronDown, Globe } from "lucide-react";
+import {
+  SiDiscord,
+  SiGithub,
+  SiModrinth,
+  SiTelegram,
+} from "react-icons/si";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import WeatherWidget from "../ui/WeatherWidget";
+import LocationLink from "../ui/LocationLink";
 import GitHubGraph from "../ui/GitHubGraph";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { copyText } from "../../utils/clipboard";
@@ -84,7 +90,7 @@ export default function HeroSection({ commits }) {
       : FALLBACK_ROLES;
   }, [t]);
   const typedRole = useTypingEffect(roles, !reduceMotion);
-  const [avatar, setAvatar] = useState("/avatar.webp");
+  const [avatar, setAvatar] = useState(null);
   const [copyState, setCopyState] = useState("idle");
   const [discordStatus, setDiscordStatus] = useState("offline");
   const copyTimerRef = useRef(null);
@@ -120,8 +126,7 @@ export default function HeroSection({ commits }) {
       if (data?.discord_user) {
         setAvatar(
           getDiscordAvatarUrl(data.discord_user, 128) ||
-            getDefaultDiscordAvatarUrl(data.discord_user, 128) ||
-            "/avatar.webp",
+            getDefaultDiscordAvatarUrl(data.discord_user, 128),
         );
       }
     };
@@ -131,19 +136,19 @@ export default function HeroSection({ commits }) {
   }, []);
 
   const socials = [
-    { icon: FaGithub, href: "https://github.com/Sqrilizz", label: "GitHub" },
-    { icon: FaTelegram, href: "https://t.me/sqrilizz", label: "Telegram" },
-    { icon: FaDiscord, onClick: handleDiscordClick, label: "Discord" },
+    { icon: SiGithub, href: "https://github.com/Sqrilizz", label: "GitHub" },
+    { icon: SiTelegram, href: "https://t.me/sqrilizz", label: "Telegram" },
+    { icon: SiDiscord, onClick: handleDiscordClick, label: "Discord" },
     {
       icon: SiModrinth,
       href: "https://modrinth.com/user/Sqrilizz",
       label: "Modrinth",
     },
-    { icon: FaGlobe, href: "https://sqrilizz.tech", label: "sqrilizz.tech" },
+    { icon: Globe, href: "https://sqrilizz.tech", label: "sqrilizz.tech" },
   ];
 
   return (
-    <section className="min-h-[85vh] flex items-center px-6 py-16 sm:py-20">
+    <section className="relative flex min-h-[85vh] items-center px-6 py-16 sm:py-20">
       <div className="max-w-3xl mx-auto w-full">
         <motion.div
           initial={reduceMotion ? false : { opacity: 0, y: 24 }}
@@ -152,14 +157,24 @@ export default function HeroSection({ commits }) {
           className="flex flex-col items-start gap-6"
         >
           <div className="relative">
-            <img
-              src={avatar}
-              alt="Matvei"
-              width="80"
-              height="80"
-              className="h-20 w-20 rounded-2xl border border-zinc-800 bg-zinc-900 object-cover"
-              onError={() => setAvatar("/avatar.webp")}
-            />
+            {avatar ? (
+              <img
+                src={avatar}
+                alt="Matvei"
+                width="80"
+                height="80"
+                className="h-20 w-20 rounded-2xl border border-zinc-800 bg-zinc-900 object-cover"
+                onError={() => setAvatar(null)}
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="flex h-20 w-20 select-none items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900 font-serif text-3xl text-zinc-500"
+                style={{ fontFamily: "'Lora', Georgia, serif" }}
+              >
+                M
+              </div>
+            )}
             <span
               role="img"
               aria-label={t(statusLabels[discordStatus] || statusLabels.offline)}
@@ -170,7 +185,7 @@ export default function HeroSection({ commits }) {
           </div>
 
           <div>
-            <h1 className="text-5xl md:text-6xl font-bold tracking-tight text-white">
+            <h1 className="hero-name text-5xl md:text-6xl font-medium tracking-tight text-white">
               Matvei
             </h1>
             <p className="mt-2 h-5 font-mono text-sm text-zinc-400">
@@ -185,7 +200,7 @@ export default function HeroSection({ commits }) {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-sm text-zinc-500">
+          <div className="flex items-center gap-2 text-sm text-zinc-400">
             <svg
               className="h-3.5 w-3.5"
               fill="currentColor"
@@ -198,7 +213,14 @@ export default function HeroSection({ commits }) {
                 clipRule="evenodd"
               />
             </svg>
-            <span>{t("heroLocation")}</span>
+            <LocationLink
+              label={t("heroLocation")}
+              className="transition-colors hover:text-zinc-300"
+            >
+              <span className="underline decoration-zinc-700 decoration-dotted underline-offset-4 transition-colors group-hover:decoration-zinc-500">
+                {t("heroLocation")}
+              </span>
+            </LocationLink>
             <span className="mx-1 text-zinc-700">·</span>
             <WeatherWidget />
           </div>
@@ -263,6 +285,19 @@ export default function HeroSection({ commits }) {
           </div>
         </motion.div>
       </div>
+
+      <a
+        href="#about"
+        aria-label={t("scrollHint")}
+        title={t("scrollHint")}
+        className="absolute bottom-5 left-1/2 hidden -translate-x-1/2 items-center justify-center rounded-full p-2 text-zinc-700 transition-colors hover:text-zinc-400 sm:flex"
+      >
+        <ChevronDown
+          size={16}
+          aria-hidden="true"
+          className="animate-scroll-hint motion-reduce:animate-none"
+        />
+      </a>
     </section>
   );
 }

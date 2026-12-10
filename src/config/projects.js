@@ -2,19 +2,7 @@ export const PROJECTS_CONFIG = {
   githubUsername: "Sqrilizz",
   modrinthUsername: "Sqrilizz",
 
-  customLogos: {
-    SqrilizzLauncher: "/SLL.png",
-  },
-
   excludeRepos: ["Sqrilizz", "sqrilizz", "ZovNew"],
-  featuredProjects: [
-    "lorgarctl",
-    "ffind",
-    "Client",
-    "sqrilizz reports",
-    "kindle-linux-chroot",
-    "sqrilizz headcam",
-  ],
 };
 
 const CACHE_PROJECTS_KEY = "sqrilizz_projects_cache";
@@ -115,9 +103,14 @@ async function fetchJson(url, options = {}) {
 
 export const fetchAllGitHubRepos = async (username) => {
   try {
-    const repos = await fetchJson(
-      `https://api.github.com/users/${username}/repos?sort=updated&per_page=100`,
-    );
+    // In production the list comes through /api/github-projects, which caches
+    // GitHub responses in KV. One request per hour instead of one per visitor,
+    // so a shared rate limit can no longer blank out the numbers.
+    const endpoint = import.meta.env.PROD
+      ? "/api/github-projects"
+      : `https://api.github.com/users/${username}/repos?sort=updated&per_page=100`;
+
+    const repos = await fetchJson(endpoint);
     const mapped = repos
       .filter(
         (repo) =>
@@ -166,33 +159,41 @@ export const fetchAllModrinthProjects = async (username) => {
   }
 };
 
-export const fetchAllProjects = async () => {
+const readCache = () => {
   try {
-    const cached = localStorage.getItem(CACHE_PROJECTS_KEY);
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      if (
-        parsed &&
-        Array.isArray(parsed.data) &&
-        Date.now() - parsed.timestamp < 3600000
-      ) {
-        return parsed.data;
-      }
+    const raw = localStorage.getItem(CACHE_PROJECTS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.data) || parsed.data.length === 0) {
+      return null;
     }
-  } catch {}
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
+export const fetchAllProjects = async () => {
+  const cached = readCache();
+
+  if (cached && Date.now() - cached.timestamp < 3600000) {
+    return cached.data;
+  }
 
   const [githubRepos, modrinthProjects] = await Promise.all([
     fetchAllGitHubRepos(PROJECTS_CONFIG.githubUsername),
     fetchAllModrinthProjects(PROJECTS_CONFIG.modrinthUsername),
   ]);
 
+  // GitHub unavailable (rate limit, network): never replace a good cached list
+  // with a partial one — the numbers would silently shrink.
+  if (githubRepos === STATIC_GITHUB_FALLBACK) {
+    return cached?.data || STATIC_GITHUB_FALLBACK;
+  }
+
   const allProjects = [];
 
   for (const repo of githubRepos) {
-    if (PROJECTS_CONFIG.customLogos[repo.title]) {
-      repo.logo = PROJECTS_CONFIG.customLogos[repo.title];
-    }
-
     const modrinthProject = modrinthProjects.find(
       (p) =>
         p.title.toLowerCase().includes(repo.title.toLowerCase()) ||
@@ -222,6 +223,14 @@ export const fetchAllProjects = async () => {
   }
 
   allProjects.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+
+  if (allProjects.length === 0) {
+    return cached?.data || STATIC_GITHUB_FALLBACK;
+  }
+
+  if (cached && allProjects.length < cached.data.length) {
+    return cached.data;
+  }
 
   try {
     localStorage.setItem(

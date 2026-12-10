@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
-import { FaPlus } from "react-icons/fa";
 import {
   Loader2,
   Maximize2,
   Minimize2,
+  Plus,
   StickyNote as StickyNoteIcon,
 } from "lucide-react";
 import { useSeason } from "../../context/SeasonContext";
@@ -32,7 +32,7 @@ import {
 } from "../guestbook/utils";
 
 const BOARD_CLASS =
-  "relative w-full overflow-hidden rounded-2xl border bg-zinc-950/70 shadow-2xl [background-image:radial-gradient(#27272a_1.2px,transparent_1.2px)] [background-size:22px_22px]";
+  "relative w-full overflow-hidden rounded-2xl border bg-zinc-950/70 [background-image:radial-gradient(#27272a_1.2px,transparent_1.2px)] [background-size:22px_22px]";
 
 function mapApiError(message, t) {
   switch (message) {
@@ -358,31 +358,31 @@ export default function GuestbookSection() {
   };
 
   return (
-    <section id="guestbook" className="px-6 py-12 sm:py-16">
+    <section id="guestbook" className="px-6 py-20">
       <div
-        className={`mx-auto space-y-4 transition-[max-width] duration-300 ${
+        className={`mx-auto space-y-4 ${
           expanded && isDesktop ? "max-w-5xl" : "max-w-3xl"
         }`}
       >
         <div className="mb-5 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-semibold tracking-tight text-white">
+              <h2 className="text-2xl font-semibold tracking-tight text-white">
                 {t("guestbook")}
               </h2>
               {!loading && !loadError && (
-                <span className="rounded-full border border-zinc-800 px-2 py-0.5 text-[10px] font-mono text-zinc-500">
+                <span className="rounded-full border border-zinc-800 px-2 py-0.5 text-[11px] font-mono text-zinc-400">
                   {t("guestbookNotes", { count: notes.length })}
                 </span>
               )}
             </div>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-zinc-400">
               {t("guestbookSubtitle")}
             </p>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {isDesktop && (
+            {isDesktop && notes.length > 0 && (
               <button
                 type="button"
                 onClick={() => setExpanded((value) => !value)}
@@ -404,9 +404,9 @@ export default function GuestbookSection() {
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-zinc-100 px-3.5 text-xs font-medium text-zinc-950 shadow-sm transition-all hover:bg-white"
+              className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-zinc-100 px-3.5 text-xs font-medium text-zinc-950 shadow-sm transition-colors hover:bg-white"
             >
-              <FaPlus size={10} />
+              <Plus size={10} />
               <span>{t("guestbookAdd")}</span>
             </button>
           </div>
@@ -418,10 +418,12 @@ export default function GuestbookSection() {
           aria-busy={loading}
           className={`${BOARD_CLASS} border-zinc-800/80 ${
             isDesktop
-              ? `select-none transition-[height] duration-300 ${
-                  expanded
-                    ? "h-[min(82vh,900px)]"
-                    : "h-[clamp(520px,64vh,700px)]"
+              ? `select-none ${
+                  notes.length === 0
+                    ? "h-[340px]"
+                    : expanded
+                      ? "h-[min(82vh,900px)]"
+                      : "h-[clamp(520px,64vh,700px)]"
                 }`
               : "flex flex-col gap-3 p-3 sm:p-4"
           }`}
@@ -438,7 +440,7 @@ export default function GuestbookSection() {
                 size={18}
                 className="animate-spin text-zinc-600"
               />
-              <span className="text-xs font-mono text-zinc-600">
+              <span className="text-xs font-mono text-zinc-400">
                 {t("loading")}
               </span>
             </div>
@@ -465,14 +467,14 @@ export default function GuestbookSection() {
             >
               <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/60">
                 <StickyNoteIcon
-                  className={isSeason ? "text-amber-300/70" : "text-zinc-600"}
+                  className={isSeason ? "text-amber-300/90" : "text-zinc-400"}
                   size={16}
                 />
               </div>
               <p className="text-sm font-medium text-zinc-300">
                 {t("guestbookEmptyTitle")}
               </p>
-              <p className="mt-1 max-w-xs text-xs text-zinc-600">
+              <p className="mt-1 max-w-xs text-xs text-zinc-400">
                 {t("guestbookEmptyText")}
               </p>
             </div>

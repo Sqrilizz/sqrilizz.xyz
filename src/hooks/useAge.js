@@ -16,7 +16,7 @@ export function useAge(birthDate) {
     setAge(calculateAge())
     const interval = setInterval(() => {
       setAge(calculateAge())
-    }, 100)
+    }, 30000)
 
     return () => clearInterval(interval)
   }, [birthDate])
