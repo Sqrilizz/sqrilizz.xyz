@@ -1,0 +1,8 @@
+node_modules
+.git
+.vercel
+.cache
+dist
+public/play/game
+skills
+*.log

@@ -60,17 +60,6 @@
   ],
   "redirects": [
     {
-      "source": "/(.*)",
-      "has": [
-        {
-          "type": "host",
-          "value": "www.sqrilizz.tech"
-        }
-      ],
-      "destination": "https://sqrilizz.tech/$1",
-      "permanent": true
-    },
-    {
       "source": "/play",
       "destination": "/play/",
       "permanent": true

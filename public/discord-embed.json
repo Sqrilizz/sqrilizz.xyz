@@ -8,13 +8,13 @@
         "components": [
           {
             "type": 10,
-            "content": "# **[Sqrilizz](https://sqrilizz.tech)**\n**Матвей** • dev from Tallinn\n*building mods, bots, tools & whatever seems fun.*\nlow-level stuff, systems & reverse engineering"
+            "content": "# **[Sqrilizz](https://www.sqrilizz.tech)**\n**Матвей** • dev from Tallinn\n*building mods, bots, tools & whatever seems fun.*\nlow-level stuff, systems & reverse engineering"
           }
         ],
         "accessory": {
           "type": 11,
           "media": {
-            "url": "https://sqrilizz.tech/arch.gif"
+            "url": "https://www.sqrilizz.tech/arch.gif"
           },
           "description": "Arch Linux 3D Wireframe"
         }

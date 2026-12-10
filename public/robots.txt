@@ -7,7 +7,7 @@
 #             | |                      
 #             |_|                      
 #
-#  https://sqrilizz.tech | Developer from Tallinn
+#  https://www.sqrilizz.tech | Developer from Tallinn
 #  Mods • Bots • Tools
 #
 #  "A robot may not injure a human being or, through inaction,
@@ -16,7 +16,7 @@
 #  Curious human? Nice to meet you! Check out:
 #  - GitHub:   https://github.com/Sqrilizz
 #  - Modrinth: https://modrinth.com/user/Sqrilizz
-#  - Website:  https://sqrilizz.tech
+#  - Website:  https://www.sqrilizz.tech
 #
 
 # Social crawlers & link previewers (Discord Component Embeds enabled)
@@ -45,4 +45,4 @@ Disallow: /skynet/
 Disallow: /teleport/
 
 # Sitemap
-Sitemap: https://sqrilizz.tech/sitemap.xml
+Sitemap: https://www.sqrilizz.tech/sitemap.xml
