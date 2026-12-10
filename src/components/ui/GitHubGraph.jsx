@@ -255,10 +255,10 @@ export default function GitHubGraph({ commits }) {
                         prev ? { ...prev, x: e.clientX, y: e.clientY } : null,
                       )
                     }
-                    className={`w-[14px] h-[14px] rounded-[2px] transition-colors duration-150 cursor-pointer ${
+                    className={`h-[14px] w-[14px] rounded-[2px] transition-colors duration-150 cursor-pointer ${
                       isSnake
                         ? isHead
-                          ? "bg-white scale-125"
+                          ? "bg-white shadow-[0_0_0_2px_rgba(255,255,255,0.28)]"
                           : "bg-emerald-400"
                         : getColor(cell.count)
                     }`}
